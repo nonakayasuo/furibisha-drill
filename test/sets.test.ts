@@ -1,6 +1,7 @@
 // 定跡セットのデータを確かめる: 指し手が合法・同じ局面で答えが食い違わない・文言が 3 か国語そろっている
 import { describe, expect, test } from "bun:test";
 import { builtinSets } from "../src/sets";
+import { WORDS } from "../src/i18n";
 import { buildTree, checkLines, treeHtml } from "../src/tree";
 import { replay, toMove } from "../src/drill";
 import { legalMoves, makeMove, initialPosition, type Position } from "../src/shogi";
@@ -48,7 +49,7 @@ for (const set of builtinSets) {
     }
 
     test("木の HTML に、手順の数だけ練習のボタンがある", () => {
-      const html = ([0, 1] as const).map((side) => treeHtml(buildTree(set.lines, side), "ja", { play: "練習", alts: "など" }, set.deckPrefix)).join("");
+      const html = ([0, 1] as const).map((side) => treeHtml(buildTree(set.lines, side), "ja", WORDS.ja.tree, set.deckPrefix)).join("");
       expect(html.match(/class="fd-tr-play"/g)?.length).toBe(set.lines.length);
     });
   });

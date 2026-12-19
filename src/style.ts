@@ -39,32 +39,62 @@ furibisha-drill .fd-tr-actions button[data-action^="tree"], furibisha-drill .fd-
 /* 定跡の木 */
 furibisha-drill .fd-sets > h2 { margin-top: 1.2rem; }
 furibisha-drill .fd-set { margin-top: 0.8rem; }
+furibisha-drill .fd-legend { font-size: 0.85rem; padding: 6px 10px; border-left: 3px solid var(--fd-rule-strong); background: color-mix(in srgb, var(--fd-ink) 4%, transparent); }
 furibisha-drill .fd-tree { font-size: 0.92rem; }
 furibisha-drill .fd-tree p { margin: 0.2rem 0; }
 furibisha-drill .fd-tr-run { line-height: 2; }
-furibisha-drill .fd-tr-m { white-space: nowrap; font-family: var(--fd-font-koma); }
-furibisha-drill .fd-tr-m.mine { font-weight: 700; }
-furibisha-drill .fd-tr-n { font-family: inherit; font-size: 0.75rem; color: var(--fd-ink-soft); margin-right: 0.3em; font-variant-numeric: tabular-nums; }
+furibisha-drill .fd-tr-m { white-space: nowrap; font-family: var(--fd-font-koma); color: var(--fd-ink-soft); }
+furibisha-drill .fd-tr-m.mine { font-weight: 700; color: var(--fd-ink); }
+furibisha-drill .fd-tr-ply { font-size: 0.72rem; color: var(--fd-ink-soft); margin-right: 0.4em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+furibisha-drill .fd-tr-who { font-size: 0.7rem; padding: 0 4px; margin-right: 0.3em; border: 1px solid var(--fd-rule-strong); border-radius: 3px; color: var(--fd-ink-soft); }
 furibisha-drill .fd-tr-name { font-size: 0.8rem; color: var(--fd-ink-soft); margin-left: 0.4em; }
 furibisha-drill .fd-tr-name::before { content: "（"; }
 furibisha-drill .fd-tr-name::after { content: "）"; }
+furibisha-drill .fd-tr-reply { margin-left: 0.5em; white-space: nowrap; }
+furibisha-drill .fd-tr-count { font-size: 0.72rem; color: var(--fd-ink-soft); margin-left: 0.6em; white-space: nowrap; }
 furibisha-drill .fd-tr-branches { list-style: none; margin: 0.2rem 0 0.2rem 0.4rem; padding: 0 0 0 0.9rem; border-left: 1px solid var(--fd-rule); }
 furibisha-drill .fd-tr-branches > li { margin: 0.15rem 0; }
 furibisha-drill .fd-tr-branches details { margin: 0; }
-furibisha-drill .fd-tr-branches summary { padding: 2px 0; }
-furibisha-drill .fd-tr-leaf { margin: 0.3rem 0 0.6rem; border-top: 1px solid var(--fd-rule); border-bottom: 1px solid var(--fd-rule); }
-furibisha-drill .fd-tr-play, furibisha-drill .fd-deck {
-  width: 100%; display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 8px; align-items: baseline; text-align: left;
-  padding: 6px 8px; border: 0; background: transparent; cursor: pointer;
+furibisha-drill .fd-tr-branches summary { padding: 3px 0; line-height: 1.8; }
+furibisha-drill .fd-tr-leaf { margin: 0.4rem 0 0.8rem; padding: 8px 0; border-top: 1px solid var(--fd-rule); border-bottom: 1px solid var(--fd-rule); }
+furibisha-drill .fd-tr-q { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+furibisha-drill .fd-tr-qtext { flex: 1 1 10rem; display: grid; gap: 4px; align-content: start; }
+furibisha-drill .fd-tr-turn { font-size: 0.8rem; color: var(--fd-ink-soft); }
+furibisha-drill .fd-tr-title { font-weight: 700; overflow-wrap: anywhere; }
+furibisha-drill .fd-tr-play {
+  justify-self: start; display: inline-flex; gap: 10px; align-items: baseline; margin-top: 4px;
+  padding: 5px 12px; border: 1px solid var(--fd-rule-strong); border-radius: 4px; background: transparent; cursor: pointer;
 }
 furibisha-drill .fd-tr-play:hover, furibisha-drill .fd-deck:hover { background: color-mix(in srgb, var(--fd-ink) 6%, transparent); }
-furibisha-drill .fd-tr-title { font-weight: 700; overflow-wrap: anywhere; }
-furibisha-drill .fd-tr-go { font-size: 0.8rem; color: var(--fd-ink-soft); }
-furibisha-drill .fd-tr-why { font-size: 0.85rem; color: var(--fd-ink-soft); padding: 0 8px 6px; }
+furibisha-drill .fd-tr-go { font-weight: 700; }
+furibisha-drill .fd-tr-ans { margin: 6px 0 0; }
+furibisha-drill .fd-tr-ans > summary { font-size: 0.85rem; }
+furibisha-drill .fd-tr-why { font-size: 0.85rem; color: var(--fd-ink-soft); margin: 4px 0 0; }
+
+/* 枝の先の小さな局面図 */
+furibisha-drill .fd-mini { width: 11.5rem; flex: none; }
+furibisha-drill .fd-mini-grid {
+  display: grid; grid-template-columns: repeat(9, 1fr); border: 1.5px solid var(--fd-kuro);
+  background: linear-gradient(180deg, var(--fd-kaya) 0%, var(--fd-kaya-deep) 100%);
+}
+furibisha-drill .fd-mini-sq {
+  aspect-ratio: 1 / 1.1; display: grid; place-items: center; font-family: var(--fd-font-piece); font-weight: 700; font-size: 0.72rem; line-height: 1;
+  color: var(--fd-kuro); border-right: 1px solid rgb(34 23 11 / 0.55); border-bottom: 1px solid rgb(34 23 11 / 0.55);
+}
+furibisha-drill .fd-mini-sq:nth-child(9n) { border-right: 0; }
+furibisha-drill .fd-mini-sq:nth-child(n + 73) { border-bottom: 0; }
+furibisha-drill .fd-mini-sq.last { background: rgb(214 70 30 / 0.3); }
+furibisha-drill .fd-mini-p { display: inline-block; }
+furibisha-drill .fd-mini-p.gote { transform: rotate(180deg); }
+furibisha-drill .fd-mini-p.promoted { color: var(--fd-aka); }
+furibisha-drill .fd-mini-hand { font-size: 0.72rem; color: var(--fd-ink-soft); margin: 2px 0 !important; }
 
 /* 一覧 */
 furibisha-drill .fd-deck-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 26rem; overflow-y: auto; }
-furibisha-drill .fd-deck { border-bottom: 1px solid var(--fd-rule); }
+furibisha-drill .fd-deck {
+  width: 100%; display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 8px; align-items: baseline; text-align: left;
+  padding: 6px 8px; border: 0; border-bottom: 1px solid var(--fd-rule); background: transparent; cursor: pointer;
+}
 furibisha-drill .fd-deck-name { overflow-wrap: anywhere; }
 furibisha-drill .fd-deck-status { font-size: 0.8rem; color: var(--fd-ink-soft); }
 furibisha-drill .due .fd-deck-status { color: var(--fd-ink); font-weight: 700; }

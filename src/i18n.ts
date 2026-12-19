@@ -1,12 +1,15 @@
 // 画面の文言（日本語・英語・中国語）。{name} は差し込み
 import type { Lang } from "./sets/types";
+import type { TreeWords } from "./tree";
 
 const ja = {
   start: "次の問題を始める",
   nothing: "今日の問題はもうありません。",
   sets: "振り飛車の定跡",
   setStart: "{name}を始める",
-  treeOpen: "すべて開く", treeClose: "すべて閉じる", treePlay: "練習", treeAlts: "など",
+  treeOpen: "すべて開く", treeClose: "すべて閉じる",
+  legend: "見方: 太字が自分（振り飛車）の手、細字が相手の手。▶ を押すと相手の手ごとの続きが開き、→ のあとが自分の応手。枝の先の図の局面で指す手を考えてから「答えと理由」を開くか、「練習」で初手から盤の上で指す。",
+  tree: { play: "練習", alts: "など", ply: "{n}手目", opp: "相手", lines: "{n} 本", turn: "{n}手目・{side}の番。どう指す？", answer: "答えと理由", hand: "持ち駒", none: "なし", sente: "▲先手", gote: "△後手" },
   importTitle: "棋譜を読み込む",
   importNote: "KIF・KI2・CSA・USI（position startpos moves …）の平手の棋譜が読める。多くの将棋アプリ・棋譜サイトで、このどれかの形式で書き出せる。分岐があれば本譜だけを読む。",
   privacy: "読み込んだ棋譜と学習の記録は、このブラウザの中にだけ置く。どこにも送らない（ほかの端末とは共有されないので、移すときは「書き出す」を使う）。",
@@ -36,14 +39,16 @@ const ja = {
   reset: "学習の記録を消す", resetAsk: "このブラウザの学習の記録をすべて消しますか？（読み込んだ棋譜は残ります）",
 };
 
-export type Words = typeof ja;
+export type Words = typeof ja & { tree: TreeWords };
 
 const en: Words = {
   start: "Start the next one",
   nothing: "Nothing left for today.",
   sets: "Ranging Rook openings",
   setStart: "Start {name}",
-  treeOpen: "Open all", treeClose: "Close all", treePlay: "Practise", treeAlts: " etc.",
+  treeOpen: "Open all", treeClose: "Close all",
+  legend: "How to read: bold moves are yours (the Ranging Rook side), plain moves are the opponent's. Press ▶ to open what follows each opponent move; the move after → is your reply. At the end of a branch, think about the move in the diagram, then open \"Answer and why\", or press \"Practise\" to play the line from move 1 on the board.",
+  tree: { play: "Practise", alts: " etc.", ply: "move {n}", opp: "opp.", lines: "{n} lines", turn: "Move {n}, {side} to play. What now?", answer: "Answer and why", hand: "in hand:", none: "none", sente: "▲ First", gote: "△ Second" },
   importTitle: "Load game records",
   importNote: "Reads even (no-handicap) games in KIF, KI2, CSA or USI (position startpos moves …). Most shogi apps and game-record sites can export one of these. If the record has variations, only the main line is read.",
   privacy: "Game records you load and your progress stay in this browser only and are never sent anywhere (they are not shared with other devices; use Export to move them).",
@@ -78,7 +83,9 @@ const zh: Words = {
   nothing: "今天的题已经做完了。",
   sets: "振飞车定式",
   setStart: "开始{name}",
-  treeOpen: "全部展开", treeClose: "全部收起", treePlay: "练习", treeAlts: "等",
+  treeOpen: "全部展开", treeClose: "全部收起",
+  legend: "看法：粗体是自己（振飞车一方）的着法，细体是对方的着法。点 ▶ 展开对方每种走法之后的变化，→ 后面是自己的应手。在分支末端的局面图里先想好怎么走，再打开“答案与理由”，或者点“练习”从第一手开始在棋盘上走。",
+  tree: { play: "练习", alts: "等", ply: "第 {n} 手", opp: "对方", lines: "{n} 条", turn: "第 {n} 手・轮到{side}。怎么走？", answer: "答案与理由", hand: "持驹", none: "无", sente: "▲先手", gote: "△后手" },
   importTitle: "读入棋谱",
   importNote: "可以读入平手的 KIF・KI2・CSA・USI（position startpos moves …）棋谱。大多数将棋软件和棋谱网站都能导出其中一种格式。有变化时只读主线。",
   privacy: "读入的棋谱和学习记录只保存在这个浏览器里，不会发送到任何地方（不会同步到其他设备，换设备时请用“导出”）。",

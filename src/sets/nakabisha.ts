@@ -5,7 +5,8 @@
 //
 // 中飛車側の手は、やねうら王＋水匠5（400〜800 万ノード・MultiPV 5）で初手から全部確かめた（scripts/engine-check.ts）。
 // - 中飛車を選ぶための作戦の手（▲5六歩・▲5八飛・▲5五歩・△3四歩・△5四歩・△5二飛・△4四歩）は、評価値が少し下がっても指す
-// - それ以外の手は、水匠の第 1 候補との差がおおむね 50 以内（いちばん大きいのは s-24fu の ▲7八玉 で 70〜85。読むたびに数十は揺れる）
+//   （いちばん下がるのは、相振りの後手番 g-aifuri で ▲7八飛 に △5二飛 と振る手で 130 ほど）
+// - それ以外の手は、水匠の第 1 候補との差がおおむね 50 以内（いちばん大きいのは s-24fu の ▲7八玉 で 70〜85、次が s-84fu・s-anaguma の ▲6八銀 で 50 ほど。読むたびに数十は揺れる）
 // - 枝の先の手（title の局面の答え）は、第 1 候補か、差 30 以内の手。正解が複数あるところは、そのどれかが第 1 候補
 // - 木の中で同じ局面に別の答えがないこと（手順が入れ替わって同じ局面になる場合も含む）は、テスト（test/sets.test.ts）で確かめる
 // 解説の文章はこのリポジトリのために書いたもの。市販の講座・書籍・プロの棋譜は写していない
@@ -28,6 +29,7 @@ const lines: Line[] = [
     side: 1,
     moves: [...GOKIGEN, "4958", "5455", "2524", "2324", "2824", "5556", "5756", "2288+", "7988", "B*33", "2421+", "3388+", "N*55", "5162"],
     names: {
+      3: t("居飛車の本筋", "the main Static Rook line", "居飞车的主流"),
       7: t("超急戦", "Ultra-Rapid attack", "超急战"),
       19: t("4三・6三を狙う", "aims at 4-3 and 6-3", "瞄准 4三・6三"),
     },
@@ -133,7 +135,7 @@ const lines: Line[] = [
     side: 1,
     moves: ["7776", "3334", "6978", "4344", "3948", "5354", "4746", "8252", "4847", "5162", "4756", "3142", "4645", "5455"],
     names: {
-      3: t("角道を止める中飛車へ", "you close the bishop and play Central Rook", "走堵住角道的中飞车"),
+      3: t("飛車先より先に金", "gold before the rook pawn", "先上金，不挺飞车头"),
       13: t("右四間飛車の仕掛け", "Right Fourth File Rook attacks", "右四间飞车开战"),
     },
     title: t("角道を止めた中飛車に、右四間飛車の ▲4五歩", "Closed-bishop Central Rook vs Right Fourth File Rook: ▲4-5 pawn", "堵住角道的中飞车，对方右四间飞车 ▲4五步"),
@@ -143,6 +145,95 @@ const lines: Line[] = [
       "最好是 △5五步 从中央反击。▲同角 的话 △同飞 ▲同银 飞角交换，再 △4五步 消掉 4 路的据点，然后打入角。只用 △4三银 防守，对方会 ▲4八飞 把兵力集中到 4 路（常见的崩溃方式）。",
     ),
   },
+  // ---------- 後手番（深掘り）----------
+  {
+    id: "chokyusen-28hi",
+    side: 1,
+    moves: [...GOKIGEN, "4958", "5455", "2524", "2324", "2824", "5556", "5756", "2288+", "7988", "B*33", "2428", "3388+"],
+    names: { 17: t("飛車を引いて逃げる", "the rook retreats", "飞车退回") },
+    title: t("超急戦で、▲2一飛成 ではなく ▲2八飛 と引いた", "In the Ultra-Rapid line, Black retreats ▲R2-8 instead of ▲R2-1+", "超急战中，对方不走 ▲2一飞成 而是 ▲2八飞 退回"),
+    why: t(
+      "△8八角成 と銀を取って馬を作る。▲2八飛 は飛車を守った手だが、8八の銀を取られて駒損になり、後手がはっきり優勢（評価値で 700 ほど）。超急戦では △3三角 の両取りが決め手なので、飛車に逃げられても慌てずに銀を取る。",
+      "Take the silver with △Bx8-8+ and make a horse. ▲R2-8 saves the rook, but losing the silver on 8-8 leaves Black a piece down and White clearly better (about 700 in evaluation). The △3-3 bishop fork is what decides the Ultra-Rapid line: if the rook runs away, calmly take the silver.",
+      "走 △8八角成 吃银，做成马。▲2八飞 虽然保住了飞车，但 8八 的银被吃，子力吃亏，后手明显优势（评估值约 700）。超急战里 △3三角 的双捉是关键，飞车逃走也不要慌，吃银即可。",
+    ),
+  },
+  {
+    id: "chosoku-35fu",
+    side: 1,
+    moves: [...G48, "3736", "3142", "4837", "4253", "3746", "5344", "3635", "3435"],
+    names: { 17: t("3筋から仕掛ける", "attacks on the 3rd file", "从 3 路开战") },
+    title: t("超速で銀をぶつけ合ったあと、居飛車が ▲3五歩 と突いてきた", "After the silvers face off in Super-Speed, Black pushes ▲3-5 pawn", "超速中银对峙之后，对方 ▲3五步"),
+    why: t(
+      "△同歩 と取る。取らずにほかの手を指すと、▲3四歩 と取り込まれて 3三の角が働かなくなり、評価値で 400 ほど悪くなる。△同歩 なら 4四の銀が3五の歩を支えるので、互角のまま。",
+      "Take with △x3-5. If you play anything else, ▲3-4 pawn takes in and shuts in your bishop on 3-3, costing about 400 in evaluation. After △x3-5 the silver on 4-4 supports the pawn on 3-5 and the game stays level.",
+      "走 △同步 吃掉。如果走别的，对方 ▲3四步 吃进来，3三 的角就动不了，评估值差约 400。走 △同步 的话，4四 的银能保护 3五 的步，局面保持均势。",
+    ),
+  },
+  {
+    id: "78kin-56fu",
+    side: 1,
+    moves: [...GOKIGEN, "6978", "5455", "2524", "2324", "2824", "4132", "3948", "5556", "5756", "5256", "5969", "5162"],
+    names: { 13: t("銀を上がる", "brings the silver up", "上银") },
+    title: t("▲7八金型で飛車先を交換したあと、居飛車が ▲4八銀 と上がった", "After the rook-pawn exchange with ▲7-8 gold, Black plays ▲4-8 silver", "▲7八金型换过飞车头的步之后，对方 ▲4八银"),
+    why: t(
+      "△5六歩 と突き捨て、▲同歩 △同飛 で飛車を5筋に出す。▲6九玉 と玉をよけたら、△6二玉 と自分の玉も囲いに向かわせる。▲7八金 型の居飛車は玉の行き場所が狭いので、5筋から先に動くと主導権を取れる。",
+      "Sacrifice with △5-6 pawn and bring the rook out on the 5th file (▲x △Rx5-6). When the king steps aside with ▲6-9, start castling yourself with △6-2 king. With the gold on 7-8 the Static Rook king has little room, so moving first on the 5th file gives you the initiative.",
+      "走 △5六步 弃步，▲同步 △同飞，把飞车走到 5 路。对方 ▲6九玉 躲开后，自己也 △6二玉 开始围王。▲7八金 型的居飞车王的空间很窄，先从 5 路动手就能掌握主动。",
+    ),
+  },
+  {
+    id: "kakugawari-22hi",
+    side: 1,
+    moves: [...GOKIGEN, "8822+", "3122", "7988", "5162", "9796", "2233", "5968", "6272", "9695", "7162", "4746", "5222"],
+    names: { 15: t("端の位を取る", "takes the edge", "占边") },
+    title: t("角交換のあと、居飛車が ▲9五歩 と端の位を取り、▲4六歩 と突いてきた", "After the bishop trade, Black takes the edge with ▲9-5 and pushes ▲4-6", "兑角之后，对方 ▲9五步 占边，再 ▲4六步"),
+    why: t(
+      "△6二銀 で囲いを締め、▲4六歩 には △2二飛 と向かい飛車に振り直す。角を換えた中飛車は5筋にこだわらなくてよい。居飛車の玉が薄い2筋から △2四歩 で動く。",
+      "Tighten the castle with △6-2 silver, and answer ▲4-6 by switching to an Opposing Rook with △2-2 rook. Once bishops are traded, the Central Rook need not stick to the 5th file: attack with △2-4 on the 2nd file, where Black's king side is thin.",
+      "先 △6二银 加固，对方 ▲4六步 就 △2二飞 改走向飞车。兑过角的中飞车不必拘泥 5 路，从居飞车王一侧薄弱的 2 路用 △2四步 动手。",
+    ),
+  },
+  {
+    id: "g-48gin",
+    side: 1,
+    moves: ["7776", "3334", "2726", "5354", "3948", "8252", "5968", "5455", "2625", "2233"],
+    names: { 5: t("飛車先より先に銀", "silver before the rook pawn", "先上银，再挺飞车头") },
+    title: t("居飛車が ▲2五歩 を後回しにして、先に ▲4八銀 と上がった", "Black delays ▲2-5 and plays ▲4-8 silver first", "对方把 ▲2五步 往后放，先走 ▲4八银"),
+    why: t(
+      "それでも △5二飛 と振り、▲6八玉 には △5五歩 で位を取る。▲2五歩 が来たら △3三角 で2筋を受ける。これで超速・舟囲い・穴熊の枝と同じ局面になる（手順は違っても、局面が同じなら答えも同じ）。",
+      "Swing the rook to △5-2 anyway, and answer ▲6-8 king with △5-5 pawn. When ▲2-5 comes, defend the 2nd file with △3-3 bishop. That reaches the same position as the Super-Speed, Boat castle and Anaguma branches (a different move order, but the same position has the same answer).",
+      "照样 △5二飞，对方 ▲6八玉 就 △5五步 占位。对方 ▲2五步 时 △3三角 守住 2 路。这样就和超速・舟围・穴熊那几支变成同一个局面（手顺不同，局面相同答案也相同）。",
+    ),
+  },
+  {
+    id: "g-46fu",
+    side: 1,
+    moves: [...G78, "4746", "6272", "3736", "9394", "2937", "9495", "4645", "7282|3142"],
+    names: { 13: t("桂を使う急戦へ", "toward a knight rapid attack", "走向用桂的急战") },
+    title: t("居飛車が ▲4六歩〜▲3七桂 と構えて、▲4五歩 と仕掛けてきた", "Black sets up ▲4-6 pawn and ▲3-7 knight, then attacks with ▲4-5", "对方摆好 ▲4六步〜▲3七桂，再 ▲4五步 开战"),
+    why: t(
+      "▲4六歩 には △7二玉、▲3七桂 には △9四歩〜△9五歩 と、玉を固めて端の位を取っておく。▲4五歩 と仕掛けてきたら、△8二玉 で玉をもう一つ深くするか、△4二銀 で受けの駒を足す（どちらでも正解）。桂を跳ねる急戦は形が早く決まるので、慌てて動かず、受けてから反撃する。",
+      "Answer ▲4-6 with △7-2 king and ▲3-7 knight with △9-4 then △9-5, castling and taking the edge. When ▲4-5 comes, either tuck the king one step deeper with △8-2 or add a defender with △4-2 silver (either is correct). A knight-jump rapid attack commits early, so don't rush: defend first, then hit back.",
+      "对方 ▲4六步 就 △7二玉，▲3七桂 就 △9四步〜△9五步，先固王、占边。对方 ▲4五步 开战时，走 △8二玉 让王再深一格，或 △4二银 增加防守子（都算对）。跳桂的急战形状很早就定了，不必急着动，先守再反击。",
+    ),
+  },
+  {
+    id: "g-aifuri",
+    side: 1,
+    moves: ["7776", "3334", "6766", "5354", "2878", "8252", "5948", "7374", "1716", "1314", "7968", "5142", "6867", "4232"],
+    names: {
+      3: t("角道を止めて振り飛車へ", "closes the bishop, Ranging Rook", "堵住角道，走振飞车"),
+      5: t("三間飛車", "Third File Rook", "三间飞车"),
+    },
+    title: t("相振り（後手番）：相手が ▲6六歩〜▲7八飛 と三間飛車に振った", "Both Ranging (moving second): Black closes the bishop and swings to ▲7-8 (Third File Rook)", "相振（后手）：对方 ▲6六步〜▲7八飞 振成三间飞车"),
+    why: t(
+      "△5二飛 と中飛車に振り、△7四歩 で三間飛車の7筋の歩を止めておく。端歩を突かれたら △1四歩 と受ける。玉は △4二玉〜△3二玉 と、相手の飛車がいる7筋から遠い 3二・2二 のほう（美濃囲い）へ。",
+      "Swing to △5-2 (Central Rook) and stop the Third File Rook's 7th-file pawn with △7-4. Answer the edge pawn with △1-4. Castle with △4-2 and △3-2 king, toward 3-2 and 2-2, far from Black's rook on the 7th file (Mino castle).",
+      "走 △5二飞 振成中飞车，用 △7四步 挡住三间飞车 7 路的步。对方挺边步就 △1四步 应。王走 △4二玉〜△3二玉，围在离对方 7 路飞车远的 3二・2二 一侧（美浓围）。",
+    ),
+  },
+
   // ---------- 先手番 ----------
   {
     id: "s-84fu",
@@ -164,6 +255,7 @@ const lines: Line[] = [
     side: 0,
     moves: ["5756", "3334", "2858", "2324", "5655", "8252", "7776", "7162", "5968", "2233", "6878", "5222", "5554", "5354", "8833+", "2133", "B*82"],
     names: {
+      2: t("角道を開ける", "opens the bishop", "打开角道"),
       4: t("向かい飛車の気配", "an Opposing Rook is coming", "要走向飞车"),
       12: t("向かい飛車", "Opposing Rook", "向飞车"),
     },
@@ -223,6 +315,35 @@ const lines: Line[] = [
       "▲7七角 と上がる。自分から ▲2二角成 と換えると、△同銀 で後手の囲いが整い、角を打ち合う展開になる。▲7七角 なら、角を換えられても ▲同桂 と取れる（つい ▲2二角成 と換えがちなので注意）。",
       "Play ▲7-7 bishop. Trading with ▲Bx2-2+ yourself lets △Sx tidy up White's castle and leads to a bishop-drop fight. After ▲7-7, if White trades you can recapture with the knight (it is tempting to trade with ▲Bx2-2+, so be careful).",
       "▲7七角。自己 ▲2二角成 兑角的话，△同银 让后手的围王变整齐，变成互相打角的局面。走 ▲7七角，被兑角也能 ▲同桂 吃回（很容易顺手走 ▲2二角成，要注意）。",
+    ),
+  },
+
+  // ---------- 先手番（深掘り）----------
+  {
+    id: "s-anaguma",
+    side: 0,
+    moves: ["5756", "8384", "7776", "8485", "8877", "3334", "5655", "7162", "2858", "5142", "7968", "4232", "6857", "2233", "5948", "3222", "3736", "1112", "5746", "2211", "1716", "3122", "3635"],
+    names: { 14: t("穴熊へ", "heading for Anaguma", "走向穴熊") },
+    title: t("居飛車が △3三角〜△2二玉〜△1二香〜△1一玉 と穴熊に潜った", "Static Rook tucks into Anaguma: △3-3 bishop, △2-2 king, △1-2 lance, △1-1 king", "居飞车 △3三角〜△2二玉〜△1二香〜△1一玉 钻进穴熊"),
+    why: t(
+      "穴熊に組んでいる間に、▲3六歩〜▲4六銀 と右の銀を前に出し、▲1六歩 で端も突いておく。△2二銀 と穴熊を閉じたら、▲3五歩 で仕掛ける。△同歩 ▲同銀 と銀を前に出し、3筋から穴熊の上を攻める。穴熊は組み終わると固いので、組んでいる間に攻めの形を作っておく。",
+      "While White builds the Anaguma, bring the right silver forward with ▲3-6 pawn and ▲4-6 silver, and push the edge pawn with ▲1-6. When White closes the Anaguma with △2-2 silver, attack with ▲3-5. After △x ▲Sx3-5 the silver leads the attack on top of the Anaguma along the 3rd file. A finished Anaguma is hard to break, so build your attacking shape while it is still being built.",
+      "对方组穴熊的时候，走 ▲3六步〜▲4六银 把右银推上去，▲1六步 也挺好边步。对方 △2二银 封好穴熊后，▲3五步 开战。△同步 ▲同银 把银顶上去，从 3 路攻穴熊的上方。穴熊组好后很坚固，要趁对方还在组的时候把进攻的形状摆好。",
+    ),
+  },
+  {
+    id: "s-kyusen-54fu",
+    side: 0,
+    moves: ["5756", "8384", "7776", "8485", "8877", "3334", "5655", "7162", "2858", "6364", "5948", "6263", "1716", "5354", "5554"],
+    names: {
+      10: t("銀を繰り出す急戦", "rapid attack with the silver", "出银的急战"),
+      14: t("5五の位を崩しに来る", "hits your 5-5 pawn", "来冲 5五 的位"),
+    },
+    title: t("居飛車が △6四歩〜△6三銀 から △5四歩 と、5五の位を崩しに来た", "Static Rook plays △6-4 and △6-3 silver, then hits the 5-5 pawn with △5-4", "居飞车 △6四步〜△6三银 之后 △5四步，来冲 5五 的位"),
+    why: t(
+      "▲同歩 と取ってよい。△5二銀 と受けても ▲5三歩成 と成り込めて、5筋の飛車の力で中央を破れる（評価値で 1600 ほど優勢）。飛車が5筋にいるかぎり、5五の位に歩をぶつけられたら取って得をする。",
+      "Just take with ▲x5-4. Even if White defends with △5-2 silver, ▲5-3 pawn promotes and the rook on the 5th file breaks through the centre (about 1600 better). As long as your rook is on the 5th file, a pawn thrown at your 5-5 pawn can be taken with profit.",
+      "走 ▲同步 吃掉即可。对方 △5二银 防守，也能 ▲5三步成 冲进去，靠 5 路飞车的力量突破中央（评估值约优 1600）。只要飞车在 5 路，对方用步来冲 5五 的位，吃掉就是赚。",
     ),
   },
 ];

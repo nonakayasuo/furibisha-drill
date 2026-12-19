@@ -146,6 +146,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     <details class="fd-set" data-set="${esc(s.id)}"${i === 0 ? " open" : ""}>
       <summary><h3>${esc(tx(s.name))}</h3></summary>
       <p class="fd-meta">${esc(tx(s.note))}</p>
+      <p class="fd-legend">${esc(t.legend)}</p>
       <p class="fd-tr-actions">
         <button type="button" data-action="start-set">${esc(fill(t.setStart, { name: tx(s.name) }))}</button>
         <button type="button" data-action="tree-open">${esc(t.treeOpen)}</button>
@@ -154,7 +155,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
       ${([0, 1] as const)
         .filter((side) => s.lines.some((l) => l.side === side))
         .map((side) => `<section class="fd-tr-root"><h4>${esc(tx(s.roots[side]))}</h4>
-          <div class="fd-tree">${treeHtml(buildTree(s.lines, side), lang, { play: t.treePlay, alts: t.treeAlts }, s.deckPrefix)}</div></section>`)
+          <div class="fd-tree">${treeHtml(buildTree(s.lines, side), lang, t.tree, s.deckPrefix)}</div></section>`)
         .join("")}
     </details>`;
 
@@ -728,7 +729,9 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
       if (d) begin(d);
       else msgEl.textContent = t.nothing;
     } else if (action === "tree-open" || action === "tree-close") {
-      setEl.querySelectorAll<HTMLDetailsElement>(".fd-tree details").forEach((x) => (x.open = action === "tree-open"));
+      // 「すべて開く」は枝だけを開く（答えと理由は開かない）。「すべて閉じる」は答えも閉じる
+      const sel = action === "tree-open" ? ".fd-tree details:not(.fd-tr-ans)" : ".fd-tree details";
+      setEl.querySelectorAll<HTMLDetailsElement>(sel).forEach((x) => (x.open = action === "tree-open"));
     }
   });
   btn("start").addEventListener("click", () => {

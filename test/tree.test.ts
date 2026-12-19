@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { WORDS } from "../src/i18n";
 import { buildTree, checkLines, namesByPath, treeHtml } from "../src/tree";
 import type { Line } from "../src/sets";
 
@@ -34,7 +35,7 @@ test("名前は初手からの手順で引ける", () => {
 });
 
 test("HTML は文字をエスケープし、練習のボタンに記録の ID を付ける", () => {
-  const html = treeHtml(buildTree(lines, 0), "ja", { play: "練習", alts: "など" }, "x-");
+  const html = treeHtml(buildTree(lines, 0), "ja", WORDS.ja.tree, "x-");
   expect(html).toContain('data-deck="x-a"');
   expect(html).toContain("B &lt;b&gt;");
   expect(html).not.toContain("<b>");
