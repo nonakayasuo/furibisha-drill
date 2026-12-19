@@ -1,0 +1,27 @@
+{
+  "name": "furibisha-drill",
+  "version": "0.1.0",
+  "description": "振り飛車の定跡（初手からの木）と棋譜を、盤の上で指して覚えるドリル。Web Components。",
+  "license": "MIT",
+  "author": "nonakayasuo",
+  "repository": { "type": "git", "url": "git+https://github.com/nonakayasuo/furibisha-drill.git" },
+  "homepage": "https://nonakayasuo.github.io/furibisha-drill/",
+  "keywords": ["shogi", "将棋", "振り飛車", "中飛車", "spaced-repetition", "web-components"],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./define": "./src/define.ts"
+  },
+  "files": ["src", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "dev": "bun scripts/build.ts && bunx --bun serve dist",
+    "test": "bun test",
+    "typecheck": "tsc",
+    "engine-check": "bun scripts/engine-check.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.2.21",
+    "typescript": "5.9.2"
+  }
+}
