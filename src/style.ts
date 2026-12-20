@@ -89,6 +89,53 @@ furibisha-drill .fd-mini-p.gote { transform: rotate(180deg); }
 furibisha-drill .fd-mini-p.promoted { color: var(--fd-aka); }
 furibisha-drill .fd-mini-hand { font-size: 0.72rem; color: var(--fd-ink-soft); margin: 2px 0 !important; }
 
+furibisha-drill .fd-tr-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin: 4px 0 0; }
+furibisha-drill .fd-tr-study { padding: 5px 12px; border: 1px solid var(--fd-rule-strong); border-radius: 4px; background: transparent; cursor: pointer; font-size: 0.9rem; }
+furibisha-drill .fd-tr-study:hover { background: color-mix(in srgb, var(--fd-ink) 6%, transparent); }
+
+/* 流れと解説 */
+furibisha-drill .fd-study { display: grid; gap: 12px; }
+furibisha-drill .fd-st-main { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-start; }
+furibisha-drill .fd-st-board .fd-mini { width: min(100%, 20rem); }
+furibisha-drill .fd-mini-ban { display: grid; grid-template-columns: 1fr auto; }
+furibisha-drill .fd-mini-files { grid-column: 1; display: grid; grid-template-columns: repeat(9, 1fr); text-align: center; font-size: 0.7rem; color: var(--fd-ink-soft); }
+furibisha-drill .fd-mini-ban .fd-mini-grid { grid-column: 1; }
+furibisha-drill .fd-mini-ranks { grid-column: 2; grid-row: 2; display: grid; grid-template-rows: repeat(9, 1fr); align-items: center; padding-left: 3px; font-size: 0.7rem; color: var(--fd-ink-soft); }
+furibisha-drill .fd-st-board .fd-mini-sq { font-size: 1.05rem; }
+furibisha-drill .fd-st-board .fd-mini-hand { font-size: 0.85rem; }
+furibisha-drill .fd-st-side { flex: 1 1 12rem; display: grid; gap: 8px; align-content: start; }
+furibisha-drill .fd-st-nav { display: flex; align-items: center; gap: 6px; margin: 0; }
+furibisha-drill .fd-st-nav button { min-width: 2.4rem; padding: 6px 8px; border: 1px solid var(--fd-rule-strong); border-radius: 4px; background: transparent; cursor: pointer; }
+furibisha-drill .fd-st-nav button:disabled { opacity: 0.35; cursor: default; }
+furibisha-drill .fd-st-ply { font-size: 0.85rem; font-variant-numeric: tabular-nums; min-width: 7.5em; text-align: center; }
+furibisha-drill .fd-st-eval { margin: 0; display: grid; gap: 4px; font-size: 0.85rem; }
+furibisha-drill .fd-st-bar { display: block; height: 6px; background: color-mix(in srgb, var(--fd-ink) 18%, transparent); border-radius: 3px; overflow: hidden; }
+furibisha-drill .fd-st-bar > span { display: block; height: 100%; background: var(--fd-ink); }
+furibisha-drill .fd-st-now { display: grid; gap: 4px; }
+furibisha-drill .fd-st-now p { margin: 0; }
+furibisha-drill .fd-st-move strong { font-size: 1.15rem; }
+furibisha-drill .fd-st-tags, furibisha-drill .fd-st-name, furibisha-drill .fd-st-q { font-size: 0.85rem; color: var(--fd-ink-soft); }
+furibisha-drill .fd-st-q.best { color: var(--fd-ink); font-weight: 700; }
+furibisha-drill .fd-st-answer, furibisha-drill .fd-st-key { font-weight: 700; font-size: 0.9rem; }
+furibisha-drill .fd-st-why, furibisha-drill .fd-st-engine { font-size: 0.88rem; }
+furibisha-drill .fd-st-engine { padding: 4px 8px; border-left: 3px solid var(--fd-rule-strong); color: var(--fd-ink-soft); }
+furibisha-drill .fd-st-alts { border-top: 1px solid var(--fd-rule); padding-top: 8px; }
+furibisha-drill .fd-st-alts-head { font-weight: 700; margin: 0 0 6px; }
+furibisha-drill .fd-st-alt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+furibisha-drill .fd-st-alt { padding: 6px 0 6px 10px; border-left: 2px solid var(--fd-rule); }
+furibisha-drill .fd-st-alt p { margin: 0; }
+furibisha-drill .fd-st-score { font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+furibisha-drill .fd-st-verdict { font-size: 0.8rem; padding: 0 5px; border: 1px solid var(--fd-rule-strong); border-radius: 3px; margin-left: 0.3em; }
+furibisha-drill .fd-st-alt-why { font-size: 0.88rem; color: var(--fd-ink-soft); margin-top: 2px !important; }
+furibisha-drill .fd-st-alt-board > summary { font-size: 0.8rem; color: var(--fd-ink-soft); cursor: pointer; }
+furibisha-drill .fd-st-link { margin-top: 4px; font-size: 0.82rem; padding: 3px 8px; border: 1px solid var(--fd-rule-strong); border-radius: 4px; background: transparent; cursor: pointer; }
+furibisha-drill .fd-st-moves { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 6px 0 0; padding: 0; }
+furibisha-drill .fd-st-moves button { font-size: 0.8rem; padding: 2px 6px; border: 1px solid var(--fd-rule); border-radius: 3px; background: transparent; cursor: pointer; font-family: var(--fd-font-koma); color: var(--fd-ink-soft); }
+furibisha-drill .fd-st-moves li.mine button { color: var(--fd-ink); font-weight: 700; }
+furibisha-drill .fd-st-moves li.engine button { border-style: dashed; }
+furibisha-drill .fd-st-moves li.key button::before { content: "★"; }
+furibisha-drill .fd-st-moves li.now button { background: var(--fd-ink); color: var(--fd-paper); }
+
 /* 一覧 */
 furibisha-drill .fd-deck-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 26rem; overflow-y: auto; }
 furibisha-drill .fd-deck {

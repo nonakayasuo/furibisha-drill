@@ -9,6 +9,7 @@
 // - それ以外の手は、水匠の第 1 候補との差がおおむね 50 以内（いちばん大きいのは s-24fu の ▲7八玉 で 70〜85、次が s-84fu・s-anaguma の ▲6八銀 で 50 ほど。読むたびに数十は揺れる）
 // - 枝の先の手（title の局面の答え）は、第 1 候補か、差 30 以内の手。正解が複数あるところは、そのどれかが第 1 候補
 // - 木の中で同じ局面に別の答えがないこと（手順が入れ替わって同じ局面になる場合も含む）は、テスト（test/sets.test.ts）で確かめる
+// 「流れと解説」（nakabisha-study.ts）は scripts/study.ts が作る。手順の先をエンジンの最善手で中盤の終わりまで伸ばし、局面ごとの候補手を記録したもの
 // 解説の文章はこのリポジトリのために書いたもの。市販の講座・書籍・プロの棋譜は写していない
 import type { Line, OpeningSet, Text } from "./types";
 
@@ -363,4 +364,5 @@ export const nakabisha: OpeningSet = {
   },
   prompt: t("中飛車の手を指してください", "Play the Central Rook move", "请走出中飞车一方的着法"),
   lines,
+  study: () => import("./nakabisha-study").then((m) => m.default),
 };

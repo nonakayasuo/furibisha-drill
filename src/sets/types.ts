@@ -1,6 +1,7 @@
 // 定跡セットの形。セットは「戦法ひとつ」（中飛車・四間飛車・三間飛車・向かい飛車 など）で、
 // 初手から枝の先までの手順（line）を並べる。同じ手で始まる手順は、木の同じ枝にまとまる（src/tree.ts）
 import type { Side } from "../shogi";
+import type { Study } from "../study-data";
 
 export type Lang = "ja" | "en" | "zh";
 export type Text = Record<Lang, string>;
@@ -33,4 +34,6 @@ export type OpeningSet = {
   /** 練習中の「あなたの番」の文言 */
   prompt: Text;
   lines: Line[];
+  /** 「流れと解説」のデータ（scripts/study.ts が作る）。大きいので、使うときに読み込む */
+  study?: () => Promise<Study>;
 };

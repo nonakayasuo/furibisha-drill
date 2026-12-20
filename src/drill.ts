@@ -18,6 +18,8 @@ export type DrillGame = {
   best?: string[];
   /** 局面の番号 → その局面で正解にする手（短い形）。型の問題で、候補が複数あるときだけ */
   alts?: Record<number, string[]>;
+  /** 答えさせる手の手数（1 から）。型の問題で、伸ばした手のうち要所だけを答えさせるときに使う。ないときは覚える側の手をすべて */
+  quiz?: number[];
 };
 
 export type Deck = {
@@ -116,8 +118,9 @@ export function buildDecks(games: DrillGame[]): Deck[] {
 }
 
 /** 型の問題（中飛車セット）。setup まで並べた局面から、line のうち覚える側の手を当てる。
- *  line の最後の手は「5364|6364」のように複数の正解を書ける（盤は先頭の手で進める）。途中の手に書くと、そのあとの手順がずれるので書かない */
-export function patternGame(id: string, me: Side, setup: string[], line: string[]): { game: DrillGame; deck: Deck } {
+ *  line の最後の手は「5364|6364」のように複数の正解を書ける（盤は先頭の手で進める）。途中の手に書くと、そのあとの手順がずれるので書かない。
+ *  cont は line のあとに続ける手（エンジンの読み）。cont の中で答えさせるのは keys の手数（1 から）だけで、ほかは自動で進める */
+export function patternGame(id: string, me: Side, setup: string[], line: string[], cont: string[] = [], keys: number[] = []): { game: DrillGame; deck: Deck } {
   const kifu = [...setup];
   const alts: Record<number, string[]> = {};
   line.forEach((s, i) => {
@@ -128,8 +131,10 @@ export function patternGame(id: string, me: Side, setup: string[], line: string[
     }
     kifu.push(choices[0]);
   });
-  const game: DrillGame = { id, me, kifu, alts };
-  let quizCount = 0;
-  for (let n = setup.length + 1; n <= kifu.length; n++) if (isMine(game, n)) quizCount++;
-  return { game, deck: { id, kind: "pattern", game: id, me, start: setup.length, end: kifu.length, quizCount } };
+  const quiz: number[] = [];
+  for (let n = setup.length + 1; n <= kifu.length; n++) if (isMine({ me }, n)) quiz.push(n);
+  quiz.push(...keys.filter((n) => n > kifu.length && n <= kifu.length + cont.length && isMine({ me }, n)));
+  kifu.push(...cont);
+  const game: DrillGame = { id, me, kifu, alts, quiz };
+  return { game, deck: { id, kind: "pattern", game: id, me, start: setup.length, end: kifu.length, quizCount: quiz.length } };
 }

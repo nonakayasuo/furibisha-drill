@@ -14,6 +14,8 @@ import { bestMoves, buildDecks, gameDeck, isMine, lossAt, patternGame, replay, s
 import { decodeKifu, kifuId, KifuError, parseKifu } from "./kifu-parse";
 import { EMPTY_STATE, localDate, schedule, status, type CardState, type ReviewState, type SessionResult } from "./srs";
 import { buildTree, checkLines, namesByPath, treeHtml, treeOrder } from "./tree";
+import { keyPlies, mountStudy } from "./study";
+import type { Study } from "./study-data";
 import { builtinSets, type Lang, type Line, type OpeningSet, type Text } from "./sets";
 import { fill, WORDS, type Words } from "./i18n";
 import { STYLE } from "./style";
@@ -130,6 +132,30 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     return replays.get(id)!;
   };
 
+  // 「流れと解説」のデータを読み込み、定跡セットの手順をエンジンの読みで伸ばす（伸ばした手は要所だけ答えさせる）
+  const studies = new Map<OpeningSet, Study>();
+  let studyLoaded = false;
+  const studyReady = Promise.all(
+    sets.map(async (s) => {
+      if (!s.study) return;
+      try {
+        studies.set(s, await s.study());
+      } catch {
+        // 読み込めなければ、定跡の手順だけで練習する
+      }
+    }),
+  ).then(() => {
+    for (const x of patterns) {
+      const st = studies.get(x.set);
+      if (!st) continue;
+      const r = patternGame(x.deck.id, x.line.side, [], x.line.moves, st.cont[x.line.id] ?? [], keyPlies(x.line, st));
+      Object.assign(x.game, r.game);
+      Object.assign(x.deck, r.deck);
+      replays.delete(x.game.id);
+    }
+    studyLoaded = true;
+  });
+
   const userLabel = (g: UserGame) => {
     const who = g.sente || g.gote ? `${g.sente || t.sente} − ${g.gote || t.gote}` : g.source || t.pasted;
     return [g.date, who].filter(Boolean).join(" ");
@@ -236,12 +262,15 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
         <button type="button" class="fd-primary" data-action="next" hidden>${esc(t.next)}</button>
         <button type="button" data-action="list">${esc(t.list)}</button>
       </div>
-    </section>`;
+    </section>
+
+    <section class="fd-study" hidden></section>`;
 
   const q = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const btn = (a: string) => q<HTMLButtonElement>(`[data-action="${a}"]`);
   const listEl = q(".fd-list");
   const boardEl = q(".fd-board");
+  const studyEl = q(".fd-study");
   const msgEl = q(".fd-msg");
   const importEl = q<HTMLDetailsElement>(".fd-import");
   const resultEl = q(".fd-import-result");
@@ -435,7 +464,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   const grid = q(".fd-grid");
   const filesEl = q(".fd-files");
   const ranksEl = q(".fd-ranks");
-  const titleEl = q(".fd-title");
+  const titleEl = q(".fd-board .fd-title");
   const statusEl = q(".fd-status");
   const noteEl = q(".fd-note");
   const promo = q(".fd-promo");
@@ -504,7 +533,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   const isQuiz = () => {
     if (finished || ply >= deck.end) return false;
     if (deck.kind === "mistake") return true;
-    return isMine(game, ply + 1) && (lossAt(game, ply + 1) ?? 0) < BAD_LOSS;
+    return (game.quiz ? game.quiz.includes(ply + 1) : isMine(game, ply + 1)) && (lossAt(game, ply + 1) ?? 0) < BAD_LOSS;
   };
 
   const targets = () => {
@@ -580,7 +609,13 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
       return;
     }
     const m = replayOf(game.id).moves[ply]!;
-    if (isMine(game, ply + 1)) {
+    if (isMine(game, ply + 1) && deck.kind === "pattern") {
+      // 定跡セットの伸ばした手で、要所でない手は覚えなくてよい
+      noteEl.textContent = fill(t.flow, { label: label(pos, m) });
+      statusEl.textContent = "";
+      render();
+      timer = window.setTimeout(() => advance(m), OPP_DELAY * 2);
+    } else if (isMine(game, ply + 1)) {
       // 評価値を大きく落とした手は覚えなくてよい。最善手を見せて棋譜の手で進める
       noteEl.textContent = fill(t.skip, { label: label(pos, m), loss: lossAt(game, ply + 1) ?? 0, best: game.best?.[ply] ?? "" });
       statusEl.textContent = "";
@@ -635,6 +670,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   };
 
   const begin = (d: Deck) => {
+    // 定跡セットは、伸ばした手を読み込んでから始める
+    if (d.kind === "pattern" && !studyLoaded) return void studyReady.then(() => begin(d));
     clearTimeout(timer);
     msgEl.textContent = "";
     deck = d;
@@ -663,6 +700,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     grid.replaceChildren(...(flip ? [...cells].reverse() : cells), ...stars);
 
     listEl.hidden = true;
+    studyEl.hidden = true;
     boardEl.hidden = false;
     boardEl.scrollIntoView({ block: "start" });
     step();
@@ -671,9 +709,19 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   const toList = () => {
     clearTimeout(timer);
     boardEl.hidden = true;
+    studyEl.hidden = true;
     listEl.hidden = false;
     renderList();
   };
+  const studyView = mountStudy(studyEl, {
+    lang,
+    tree: t.tree,
+    study: (s) => studies.get(s),
+    names: (s) => moveNames.get(s.id)!,
+    onPractice: (s, l) => begin(patternOf.get(s.deckPrefix + l.id)!.deck),
+    onBack: toList,
+  });
+
 
   const onSquare = (sq: number) => {
     if (!isQuiz()) return;
@@ -722,6 +770,20 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   // 定跡セットのボタン（枝の先の練習・セットを始める・すべて開く／閉じる）
   root.querySelector(".fd-sets")?.addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
+    const studyBtn = target.closest<HTMLButtonElement>(".fd-tr-study");
+    if (studyBtn) {
+      const set = sets.find((s) => s.id === studyBtn.closest<HTMLElement>(".fd-set")!.dataset.set)!;
+      const line = set.lines.find((l) => l.id === studyBtn.dataset.line)!;
+      void studyReady.then(() => {
+        clearTimeout(timer);
+        studyView.open(set, line);
+        listEl.hidden = true;
+        boardEl.hidden = true;
+        studyEl.hidden = false;
+        studyEl.scrollIntoView({ block: "start" });
+      });
+      return;
+    }
     const play = target.closest<HTMLButtonElement>(".fd-tr-play");
     if (play) {
       const d = patternOf.get(play.dataset.deck!);

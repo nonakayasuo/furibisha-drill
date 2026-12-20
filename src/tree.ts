@@ -100,6 +100,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 export type TreeWords = {
   /** 練習のボタン */
   play: string;
+  /** 「流れと解説」のボタン（ないときはボタンを出さない） */
+  study?: string;
   /** 最後の手に別解があるときに付ける（など） */
   alts: string;
   /** {n} 手目 */
@@ -122,7 +124,7 @@ const GLYPH: Record<number, string> = { 1: "歩", 2: "香", 3: "桂", 4: "銀", 
 const glyph = (code: number) => (kindOf(code) === 8 ? (ownerOf(code) ? "王" : "玉") : GLYPH[kindOf(code)]!);
 
 /** 小さな局面図（押せない）。view の側を手前に置く */
-function boardHtml(pos: Position, view: Side, lastTo: number, w: TreeWords): string {
+export function boardHtml(pos: Position, view: Side, lastTo: number, w: TreeWords, coords = false): string {
   const order = Array.from({ length: 81 }, (_, i) => (view === 1 ? 80 - i : i));
   const cells = order
     .map((sq) => {
@@ -142,7 +144,13 @@ function boardHtml(pos: Position, view: Side, lastTo: number, w: TreeWords): str
     }
     return `<p class="fd-mini-hand">${side ? "△" : "▲"}${esc(w.hand)} ${esc(items.join(" ") || w.none)}</p>`;
   };
-  return `<div class="fd-mini" aria-hidden="true">${hand((1 - view) as Side)}<div class="fd-mini-grid">${cells}</div>${hand(view)}</div>`;
+  const grid = `<div class="fd-mini-grid">${cells}</div>`;
+  if (!coords) return `<div class="fd-mini" aria-hidden="true">${hand((1 - view) as Side)}${grid}${hand(view)}</div>`;
+  // 筋（上）と段（右）の数字を付ける。後手から見るときは逆に並べる
+  const files = [9, 8, 7, 6, 5, 4, 3, 2, 1], ranks = ["一", "二", "三", "四", "五", "六", "七", "八", "九"];
+  const fs = (view ? [...files].reverse() : files).map((f) => `<span>${f}</span>`).join("");
+  const rs = (view ? [...ranks].reverse() : ranks).map((r) => `<span>${r}</span>`).join("");
+  return `<div class="fd-mini coords" aria-hidden="true">${hand((1 - view) as Side)}<div class="fd-mini-ban"><div class="fd-mini-files">${fs}</div>${grid}<div class="fd-mini-ranks">${rs}</div></div>${hand(view)}</div>`;
 }
 
 const fillN = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
@@ -167,7 +175,9 @@ export function treeHtml(root: TreeNode, lang: Lang, w: TreeWords, deckPrefix: s
       `<div class="fd-tr-leaf">` +
       `<div class="fd-tr-q">${boardHtml(pos, l.side, at ? moves[at - 1]!.to : -1, w)}` +
       `<div class="fd-tr-qtext"><p class="fd-tr-turn">${esc(turn)}</p><p class="fd-tr-title">${esc(l.title[lang])}</p>` +
-      `<button type="button" class="fd-tr-play" data-deck="${esc(deckPrefix + l.id)}"><span class="fd-deck-status"></span><span class="fd-tr-go">${esc(w.play)}</span></button></div></div>` +
+      `<p class="fd-tr-btns"><button type="button" class="fd-tr-play" data-deck="${esc(deckPrefix + l.id)}"><span class="fd-deck-status"></span><span class="fd-tr-go">${esc(w.play)}</span></button>` +
+      (w.study ? ` <button type="button" class="fd-tr-study" data-line="${esc(l.id)}">${esc(w.study)}</button>` : "") +
+      `</p></div></div>` +
       `<details class="fd-tr-ans"><summary>${esc(w.answer)}</summary><p class="fd-tr-why">${esc(l.why[lang])}</p></details>` +
       `</div>`
     );
