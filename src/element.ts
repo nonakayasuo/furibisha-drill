@@ -701,6 +701,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
 
     listEl.hidden = true;
     studyEl.hidden = true;
+    root.classList.remove("studying");
     boardEl.hidden = false;
     boardEl.scrollIntoView({ block: "start" });
     step();
@@ -710,6 +711,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     clearTimeout(timer);
     boardEl.hidden = true;
     studyEl.hidden = true;
+    root.classList.remove("studying");
     listEl.hidden = false;
     renderList();
   };
@@ -780,6 +782,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
         listEl.hidden = true;
         boardEl.hidden = true;
         studyEl.hidden = false;
+        root.classList.add("studying");
         studyEl.scrollIntoView({ block: "start" });
       });
       return;

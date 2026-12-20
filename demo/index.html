@@ -6,6 +6,8 @@
   <title>振り飛車ドリル（furibisha-drill）</title>
   <meta name="description" content="振り飛車の定跡を初手からの木でたどり、盤の上で指して覚える。自分の棋譜（KIF・KI2・CSA・USI）も読み込める。" />
   <style>
+    /* 「流れと解説」を開いている間は広げる */
+    body:has(furibisha-drill.studying) { max-width: 72rem; }
     body { margin: 0 auto; padding: 1.5rem 1rem 4rem; max-width: 36rem; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; line-height: 1.7; color: #1a1a1a; background: #faf8f3; }
     h1 { font-size: 1.4rem; margin: 0 0 0.4rem; }
     header p { margin: 0.2rem 0; font-size: 0.92rem; color: #55504a; }
