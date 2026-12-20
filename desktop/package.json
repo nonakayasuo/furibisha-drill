@@ -1,0 +1,54 @@
+{
+  "name": "furibisha-drill-desktop",
+  "productName": "Furibisha Drill",
+  "version": "0.6.0",
+  "description": "振り飛車ドリルの PC アプリ。局面を ShogiHome で開ける。",
+  "license": "MIT",
+  "author": "nonakayasuo",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "bundle": "cd .. && bun scripts/build.ts && cp dist/furibisha-drill.js desktop/app/",
+    "start": "bun run bundle && electron .",
+    "dist": "bun run bundle && electron-builder",
+    "dist:dir": "bun run bundle && electron-builder --dir"
+  },
+  "build": {
+    "appId": "io.github.nonakayasuo.furibisha-drill",
+    "productName": "Furibisha Drill",
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "app/**"
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.board-games",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game"
+    },
+    "directories": {
+      "output": "release"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -19,6 +19,8 @@ export type Line = {
   title: Text;
   /** 練習を終えたあとと、木の枝の先に出す理由 */
   why: Text;
+  /** 戦闘の画面に出す敵の名前（相手の作戦）。なければ、最後に名前の付いた相手の手 */
+  enemy?: Text;
 };
 
 export type OpeningSet = {
@@ -27,6 +29,8 @@ export type OpeningSet = {
   deckPrefix: string;
   /** 戦法の名前 */
   name: Text;
+  /** 地図の上の地名（なければ戦法の名前） */
+  place?: Text;
   /** セットの説明 */
   note: Text;
   /** 先手番・後手番の木の見出し */

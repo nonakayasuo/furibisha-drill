@@ -111,6 +111,7 @@ export const mukaibisha: OpeningSet = {
   id: "mukaibisha",
   deckPrefix: "mk-",
   name: t("向かい飛車（後手・相振り）", "Opposing Rook (second, vs Ranging Rook)", "向飞车（后手・相振飞车）"),
+  place: t("向かい飛車の砦", "Opposing Rook Fort", "向飞车要塞"),
   note: t(
     "後手番で、相手も振り飛車（石田流・三間・四間・中飛車・向かい飛車）に来たときの向かい飛車。△4四歩 で角道を止め、△4三銀 △3三角 △2二飛 と組み、玉は △6二 に金 △5二（四間飛車には美濃まで）。太字が向かい飛車の手。手は やねうら王＋水匠5 で確かめた（向かい飛車を選ぶための作戦の手は除く）。",
     "Opposing Rook as second player when the opponent also plays Ranging Rook (Ishida, Third-file, Fourth-file, Central or Opposing Rook). Block the bishop with △P4-4, build △S4-3, △B3-3, △R2-2, king on △6-2 with a gold on △5-2 (into Mino against Fourth-file Rook). Bold moves are the Opposing Rook's. Moves were checked with YaneuraOu + Suisho 5 (except the strategic moves that choose this opening).",

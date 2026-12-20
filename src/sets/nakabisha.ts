@@ -353,6 +353,7 @@ export const nakabisha: OpeningSet = {
   id: "nakabisha",
   deckPrefix: "n-",
   name: t("中飛車", "Central Rook", "中飞车"),
+  place: t("中飛車の国", "Land of Central Rook", "中飞车之国"),
   note: t(
     "初手から、相手の出方ごとに「こう来たら、中飛車はこう指す」を木の形でたどる。太字が中飛車の手。枝の先の「練習」で、初手からその手順を盤の上で指して覚える（相手の手は自動で進む）。手は やねうら王＋水匠5 で確かめた（中飛車を選ぶための作戦の手は除く）。評価がほぼ同じ手が複数あるところは、どれでも正解にしている。",
     "From the first move, a tree of \"if the opponent plays this, the Central Rook plays that\". Bold moves are the Central Rook's. Press \"Practise\" at the end of a branch to play that line from move 1 on the board (the opponent's moves are played for you). Moves were checked with YaneuraOu + Suisho 5 (except the moves that choose the Central Rook itself); where several moves are about equal, any of them counts.",

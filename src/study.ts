@@ -191,6 +191,8 @@ export function mountStudy(
     names: (set: OpeningSet) => Map<string, Text>;
     onPractice: (set: OpeningSet, line: Line) => void;
     onBack: () => void;
+    /** いまの局面をほかのアプリで開く（なければボタンを出さない） */
+    open?: { label: string; fn: (kifu: string[], ply: number, title: string) => void };
   },
 ): StudyView {
   const w = STUDY_WORDS[o.lang];
@@ -232,6 +234,7 @@ export function mountStudy(
     <p class="fd-actions">
       <button type="button" class="fd-primary" data-st="practice">${esc(w.practice)}</button>
       <button type="button" data-st="back">${esc(w.back)}</button>
+      ${o.open ? `<button type="button" data-st="open-ext">${esc(o.open.label)}</button>` : ""}
     </p>`;
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => host.querySelector<T>(s)!;
 
@@ -426,6 +429,11 @@ export function mountStudy(
     else if (a === "last") go(total());
     else if (a === "practice") o.onPractice(set, line);
     else if (a === "back") o.onBack();
+    else if (a === "open-ext") {
+      // 別の手を試している間は、その読み筋の局面を開く
+      const kifu = trial ? [...moves.slice(0, trial.start), ...trial.moves] : moves;
+      o.open?.fn(kifu, trial ? trial.start + trial.at : ply, $(".fd-title").textContent ?? "");
+    }
     else if (a === "untry") {
       trial = null;
       render();

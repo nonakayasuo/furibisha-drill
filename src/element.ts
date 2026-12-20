@@ -9,6 +9,8 @@
 // - samples: サンプルの対局 { title, note?, games: [{ id, me, kifu, evals?, best?, label }] }。
 //   子要素の <script type="application/json" data-samples> に書いてもよい
 // - sets: 定跡セット（既定は入っているセット全部。src/sets）
+// - openPosition: いまの局面をほかのアプリ（ShogiHome など）で開く関数。あれば盤の下に「ほかのアプリで開く」が出る
+//   （文言は open-label 属性で変えられる）。初手からの手順・手数・見出しと、手順の CSA を渡す
 import { fileOf, kindOf, legalMoves, makeMove, NAMES, notation, ownerOf, rankOf, type Move, type Position, type Side } from "./shogi";
 import { bestMoves, buildDecks, gameDeck, isMine, lossAt, patternGame, replay, sameMove, toMove, BAD_LOSS, type Deck, type DrillGame, type Learner } from "./drill";
 import { decodeKifu, kifuId, KifuError, parseKifu } from "./kifu-parse";
@@ -19,9 +21,14 @@ import type { Study } from "./study-data";
 import { builtinSets, type Lang, type Line, type OpeningSet, type Text } from "./sets";
 import { fill, WORDS, type Words } from "./i18n";
 import { STYLE } from "./style";
+import { toCsa } from "./csa";
+import { expOf, GAME_WORDS, levelOf, PLAYER_HP, titleOf, totalExp, type GameWords } from "./game";
 
 export type SampleGame = DrillGame & { label: string };
 export type Samples = { title: string; note?: string; games: SampleGame[] };
+/** ほかのアプリで開く局面。kifu は初手からの手順（短い形）、ply は何手指した局面か、csa は kifu を CSA にしたもの */
+export type OpenRequest = { kifu: string[]; ply: number; title: string; csa: string };
+export type OpenPosition = (p: OpenRequest) => void;
 
 /** 読み込んだ棋譜。名前と日付は一覧の見出しに使う（このブラウザの中だけ） */
 type UserGame = DrillGame & { sente?: string; gote?: string; date?: string; source?: string; added: string };
@@ -61,6 +68,7 @@ const injectStyle = () => {
 export class FuribishaDrill extends HTMLElement {
   samples: Samples | null = null;
   sets: OpeningSet[] = builtinSets;
+  openPosition: OpenPosition | null = null;
   #started = false;
   #stop: () => void = () => {};
 
@@ -72,7 +80,7 @@ export class FuribishaDrill extends HTMLElement {
       if (json) this.samples = JSON.parse(json) as Samples;
     }
     injectStyle();
-    this.#stop = start(this, this.samples, this.sets);
+    this.#stop = start(this, this.samples, this.sets, this.openPosition);
   }
 
   disconnectedCallback() {
@@ -81,7 +89,7 @@ export class FuribishaDrill extends HTMLElement {
 }
 
 /** 要素の中身を作って動かす。止める関数を返す */
-function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): () => void {
+function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], openPosition: OpenPosition | null): () => void {
   const pick = (v: string | null | undefined) => (v === "en" || v === "zh" || v === "ja" ? v : null);
   const lang: Lang = pick(root.getAttribute("lang")) ?? pick(document.documentElement.lang?.slice(0, 2)) ?? "ja";
   const t: Words = WORDS[lang];
@@ -90,6 +98,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   const GAMES_KEY = `${prefix}:games:v1`;
   const NAME_KEY = `${prefix}:name`;
   const tx = (x: Text) => x[lang];
+  const openLabel = root.getAttribute("open-label") || t.openExt;
+  const openAt = (kifu: string[], ply: number, title: string) => openPosition?.({ kifu, ply, title, csa: toCsa(kifu, { title }) });
 
   // ---------- 保存 ----------
   const loadState = (): ReviewState => {
@@ -156,50 +166,168 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     studyLoaded = true;
   });
 
-  const userLabel = (g: UserGame) => {
-    const who = g.sente || g.gote ? `${g.sente || t.sente} − ${g.gote || t.gote}` : g.source || t.pasted;
-    return [g.date, who].filter(Boolean).join(" ");
+  const g: GameWords = GAME_WORDS[lang];
+  const userLabel = (u: UserGame) => {
+    const who = u.sente || u.gote ? `${u.sente || t.sente} − ${u.gote || t.gote}` : u.source || t.pasted;
+    return [u.date, who].filter(Boolean).join(" ");
   };
   const deckLabel = (d: Deck) => {
     if (d.kind === "pattern") return tx(patternOf.get(d.id)!.line.title);
-    const u = userGames.find((g) => g.id === d.game);
+    const u = userGames.find((x) => x.id === d.game);
     const base = u ? userLabel(u) : sampleLabels.get(d.game) ?? d.game;
     return d.kind === "mistake" ? `${base} · ${fill(t.move, { n: d.problem! })}` : base;
   };
+  const placeOf = (s: OpeningSet) => tx(s.place ?? s.name);
+  /** 敵の名前。定跡は手順のうち最後に名前の付いた相手の手、棋譜は相手の名前 */
+  const enemyOf = (d: Deck): string => {
+    const p = d.kind === "pattern" ? patternOf.get(d.id) : undefined;
+    if (p?.line.enemy) return tx(p.line.enemy);
+    if (p) {
+      const named = Object.entries(p.line.names ?? {}).map(([n, v]) => [Number(n), v] as const).filter(([n]) => n <= p.line.moves.length);
+      const last = named.sort((a, b) => b[0] - a[0])[0];
+      return last ? tx(last[1]) : g.enemyDefault;
+    }
+    if (d.kind === "mistake") return g.ghost;
+    const u = userGames.find((x) => x.id === d.game);
+    const opp = u ? (d.me === 0 ? u.gote : d.me === 1 ? u.sente : undefined) : undefined;
+    return opp || g.rival;
+  };
+  /** 敵の駒の字: 名前の漢字のうち、数字の漢字を除いた最初の字（英語・中国語でも日本語の名前から取る） */
+  const glyphOf = (d: Deck, name: string) => {
+    const ja = d.kind === "pattern" ? patternOf.get(d.id)?.line.enemy?.ja ?? name : name;
+    return ja.match(/[\p{Script=Han}](?<![一二三四五六七八九])/u)?.[0] ?? (d.kind === "mistake" ? "影" : "敵");
+  };
+
+  // ---------- 地図の土地 ----------
+  type Region = { id: string; name: string; mark: string; x: number; y: number; kind: "set" | "kifu" | "sample"; set?: OpeningSet };
+  const SET_SLOTS = [[48, 40], [82, 22], [20, 24], [82, 70], [50, 14]];
+  const regions: Region[] = [
+    { id: "kifu", name: g.kifuPlace, mark: lang === "en" ? "G" : "譜", x: 17, y: 72, kind: "kifu" },
+    ...sets.map((s, i): Region => {
+      const [x, y] = SET_SLOTS[i % SET_SLOTS.length]!;
+      return { id: `set:${s.id}`, name: placeOf(s), mark: tx(s.name).charAt(0), x: x!, y: y!, kind: "set", set: s };
+    }),
+    ...(sampleGames.length ? [{ id: "sample", name: samples!.title, mark: "戦", x: 50, y: 84, kind: "sample" } as Region] : []),
+  ];
+  let region = regions.find((r) => r.kind === "set")?.id ?? "kifu";
+  // 道は 自分の棋譜 → 定跡の土地 → サンプル の順につなぐ
+  const road = regions
+    .map((r, i) => {
+      if (i === 0) return `M${r.x} ${r.y}`;
+      const p = regions[i - 1]!;
+      const mx = (p.x + r.x) / 2;
+      return `C${mx} ${p.y} ${mx} ${r.y} ${r.x} ${r.y}`;
+    })
+    .join(" ");
 
   // ---------- 画面 ----------
-  const setHtml = (s: OpeningSet, i: number) => `
-    <details class="fd-set" data-set="${esc(s.id)}"${i === 0 ? " open" : ""}>
-      <summary><h3>${esc(tx(s.name))}</h3></summary>
+  const questCard = (s: OpeningSet, l: Line) =>
+    `<li class="fd-quest" data-deck="${esc(s.deckPrefix + l.id)}">
+      <span class="fd-quest-status fd-px"></span>
+      <span class="fd-quest-title">${esc(tx(l.title))}</span>
+      <span class="fd-quest-meta"></span>
+      <span class="fd-quest-btns">
+        <button type="button" class="fd-quest-fight fd-px" data-deck="${esc(s.deckPrefix + l.id)}">${esc(g.fight)}</button>
+        ${s.study ? `<button type="button" class="fd-tr-study" data-line="${esc(l.id)}">${esc(t.tree.study)}</button>` : ""}
+      </span>
+    </li>`;
+
+  const setRegionHtml = (s: OpeningSet) => `
+    <div class="fd-region" data-region="set:${esc(s.id)}" data-set="${esc(s.id)}" hidden>
       <p class="fd-meta">${esc(tx(s.note))}</p>
-      <p class="fd-legend">${esc(t.legend)}</p>
-      <p class="fd-tr-actions">
-        <button type="button" data-action="start-set">${esc(fill(t.setStart, { name: tx(s.name) }))}</button>
-        <button type="button" data-action="tree-open">${esc(t.treeOpen)}</button>
-        <button type="button" data-action="tree-close">${esc(t.treeClose)}</button>
-      </p>
       ${([0, 1] as const)
         .filter((side) => s.lines.some((l) => l.side === side))
-        .map((side) => `<section class="fd-tr-root"><h4>${esc(tx(s.roots[side]))}</h4>
-          <div class="fd-tree">${treeHtml(buildTree(s.lines, side), lang, t.tree, s.deckPrefix)}</div></section>`)
+        .map((side) => `<h3 class="fd-px">${esc(tx(s.roots[side]))}</h3>
+          <ol class="fd-quests">${treeOrder(s.lines).filter((l) => l.side === side).map((l) => questCard(s, l)).join("")}</ol>`)
         .join("")}
-    </details>`;
+      <details class="fd-set">
+        <summary><h3 class="fd-px">${esc(g.tree)}</h3></summary>
+        <p class="fd-legend">${esc(t.legend)}</p>
+        <p class="fd-tr-actions">
+          <button type="button" data-action="start-set">${esc(fill(t.setStart, { name: tx(s.name) }))}</button>
+          <button type="button" data-action="tree-open">${esc(t.treeOpen)}</button>
+          <button type="button" data-action="tree-close">${esc(t.treeClose)}</button>
+        </p>
+        ${([0, 1] as const)
+          .filter((side) => s.lines.some((l) => l.side === side))
+          .map((side) => `<section class="fd-tr-root"><h4>${esc(tx(s.roots[side]))}</h4>
+            <div class="fd-tree">${treeHtml(buildTree(s.lines, side), lang, t.tree, s.deckPrefix)}</div></section>`)
+          .join("")}
+      </details>
+    </div>`;
+
+  const regionButton = (r: Region) => `
+    <button type="button" class="fd-place" data-place="${esc(r.id)}" style="--x:${r.x}%;--y:${r.y}%">
+      <span class="fd-place-mark" data-kind="${r.kind}" aria-hidden="true">${esc(r.mark)}</span>
+      <span class="fd-place-name fd-px">${esc(r.name)}</span>
+      <span class="fd-place-progress"></span>
+    </button>`;
 
   root.classList.add("fd");
   root.innerHTML = `
-    <section class="fd-list">
-      <p class="fd-start"><button type="button" class="fd-primary" data-action="start">${esc(t.start)}</button> <span class="fd-msg" aria-live="polite"></span></p>
+    <section class="fd-list fd-home">
+      <div class="fd-win fd-hero">
+        <div class="fd-hero-who">
+          <span class="fd-avatar" aria-hidden="true"><span>飛</span></span>
+          <div><p class="fd-px fd-hero-name"></p><p class="fd-hero-title"></p></div>
+        </div>
+        <div class="fd-hero-lv">
+          <p class="fd-px"><span class="fd-lv"></span> <small class="fd-lv-next"></small></p>
+          <div class="fd-gauge exp"><span></span></div>
+        </div>
+        <dl class="fd-hero-counts fd-px">
+          <div><dt>${esc(g.clear)}</dt><dd class="fd-c-clear"></dd></div>
+          <div><dt>${esc(g.due)}</dt><dd class="fd-c-due"></dd></div>
+          <div><dt>${esc(g.fresh)}</dt><dd class="fd-c-new"></dd></div>
+        </dl>
+      </div>
 
-      ${sets.length ? `<section class="fd-sets"><h2>${esc(t.sets)}</h2>${sets.map(setHtml).join("")}</section>` : ""}
+      <div class="fd-home-main">
+        <div class="fd-win fd-mapwin">
+          <h2 class="fd-px">${esc(g.map)}</h2>
+          <div class="fd-map">
+            <svg class="fd-map-bg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 93 C 18 88, 30 98, 46 94 S 80 88, 100 95 L100 100 L0 100Z" fill="#a9c7d8"></path>
+              <path d="M74 0 C 80 9, 91 7, 100 14 L100 0Z" fill="#b9c99a"></path>
+              <path d="${road}" fill="none" stroke="#9b7b4a" stroke-width="5" stroke-dasharray="4 12" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
+            </svg>
+            ${regions.map(regionButton).join("")}
+          </div>
+          <p class="fd-meta">${esc(g.mapHint)}</p>
+        </div>
+        <div class="fd-home-side">
+          <div class="fd-win fd-today">
+            <h2 class="fd-px">${esc(g.today)}</h2>
+            <ol class="fd-today-list"></ol>
+            <p class="fd-start"><button type="button" class="fd-primary fd-go fd-px" data-action="start">${esc(g.go)}</button> <span class="fd-msg" aria-live="polite"></span></p>
+          </div>
+          <div class="fd-win fd-menu">
+            <h2 class="fd-px">${esc(g.menu)}</h2>
+            <button type="button" data-menu="import">${esc(g.menuImport)}</button>
+            <button type="button" data-menu="backup">${esc(g.menuBackup)}</button>
+          </div>
+        </div>
+      </div>
 
-      <section class="fd-mine" hidden>
-        <h2>${esc(t.mine)}</h2>
-        <p class="fd-meta">${esc(t.mineNote)}</p>
-        <ol class="fd-deck-list" data-kind="user"></ol>
-      </section>
+      <div class="fd-win fd-regionwin">
+        <h2 class="fd-px fd-region-head"></h2>
+        ${sets.map(setRegionHtml).join("")}
+        <div class="fd-region fd-mine" data-region="kifu" hidden>
+          <p class="fd-meta fd-mine-note">${esc(t.mineNote)}</p>
+          <p class="fd-mine-empty">${esc(g.kifuEmpty)}</p>
+          <ol class="fd-deck-list" data-kind="user"></ol>
+        </div>
+        ${sampleGames.length ? `
+        <div class="fd-region fd-sample" data-region="sample" hidden>
+          ${samples!.note ? `<p class="fd-meta">${esc(samples!.note)}</p>` : ""}
+          <h3 class="fd-px">${esc(t.game)}</h3>
+          <ol class="fd-deck-list" data-kind="game"></ol>
+          ${sampleDecks.some((d) => d.kind === "mistake") ? `<h3 class="fd-px">${esc(t.mistake)}</h3><ol class="fd-deck-list" data-kind="mistake"></ol>` : ""}
+        </div>` : ""}
+      </div>
 
-      <details class="fd-import">
-        <summary><h2>${esc(t.importTitle)}</h2></summary>
+      <details class="fd-win fd-import">
+        <summary><h2 class="fd-px">${esc(t.importTitle)}</h2></summary>
         <p class="fd-meta">${esc(t.importNote)} ${esc(t.privacy)}</p>
         <div class="fd-import-grid">
           <label>${esc(t.name)}<input type="text" name="name" autocomplete="nickname" /><small>${esc(t.nameNote)}</small></label>
@@ -218,17 +346,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
         <p class="fd-import-result" aria-live="polite"></p>
       </details>
 
-      ${sampleGames.length ? `
-      <details class="fd-sample">
-        <summary><h2>${esc(samples!.title)}</h2></summary>
-        ${samples!.note ? `<p class="fd-meta">${esc(samples!.note)}</p>` : ""}
-        <h3>${esc(t.game)}</h3>
-        <ol class="fd-deck-list" data-kind="game"></ol>
-        ${sampleDecks.some((d) => d.kind === "mistake") ? `<h3>${esc(t.mistake)}</h3><ol class="fd-deck-list" data-kind="mistake"></ol>` : ""}
-      </details>` : ""}
-
-      <details class="fd-backup">
-        <summary><h2>${esc(t.backup)}</h2></summary>
+      <details class="fd-win fd-backup">
+        <summary><h2 class="fd-px">${esc(t.backup)}</h2></summary>
         <p class="fd-meta">${esc(t.exportNote)}</p>
         <p class="fd-reset">
           <button type="button" data-action="export">${esc(t.exportLabel)}</button>
@@ -238,33 +357,59 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     </section>
 
     <section class="fd-board" hidden>
-      <p class="fd-title"></p>
-      <div class="fd-hand" data-who="top"><span class="fd-hand-label"></span><span class="fd-hand-pieces"></span></div>
-      <div class="fd-ban">
-        <div class="fd-files" aria-hidden="true"></div>
-        <div class="fd-grid"></div>
-        <div class="fd-ranks" aria-hidden="true"></div>
-      </div>
-      <div class="fd-hand" data-who="bottom"><span class="fd-hand-label"></span><span class="fd-hand-pieces"></span></div>
-      <div class="fd-bar">
-        <p class="fd-status" aria-live="polite"></p>
-        <div class="fd-promo" hidden>
-          <span>${esc(t.promote)}</span>
-          <button type="button" data-promote="1">${esc(t.yes)}</button>
-          <button type="button" data-promote="0">${esc(t.no)}</button>
+      <div class="fd-battle">
+        <div class="fd-win fd-enemy">
+          <p class="fd-title fd-px"></p>
+          <h2 class="fd-px fd-enemy-name"></h2>
+          <div class="fd-enemy-body">
+            <span class="fd-sprite" aria-hidden="true"><span></span></span>
+            <p class="fd-enemy-desc"></p>
+          </div>
+          <p class="fd-px fd-gauge-label">${esc(g.hp)} <span class="fd-enemy-hp"></span></p>
+          <div class="fd-gauge hp"><span></span></div>
+          <p class="fd-meta">${esc(g.enemyNote)}</p>
+        </div>
+        <div class="fd-field">
+          <div class="fd-hand" data-who="top"><span class="fd-hand-label"></span><span class="fd-hand-pieces"></span></div>
+          <div class="fd-ban">
+            <div class="fd-files" aria-hidden="true"></div>
+            <div class="fd-grid"></div>
+            <div class="fd-ranks" aria-hidden="true"></div>
+          </div>
+          <div class="fd-hand" data-who="bottom"><span class="fd-hand-label"></span><span class="fd-hand-pieces"></span></div>
+        </div>
+        <div class="fd-win fd-player">
+          <p class="fd-px fd-player-name"></p>
+          <p class="fd-px">${esc(g.hp)} <span class="fd-player-hp"></span></p>
+          <div class="fd-hearts" aria-hidden="true"></div>
+          <p class="fd-px">${esc(g.combo)} <span class="fd-combo"></span></p>
+          <p class="fd-px fd-hints"></p>
+          <p class="fd-meta">${esc(g.playerNote)}</p>
         </div>
       </div>
-      <p class="fd-note" aria-live="polite"></p>
-      <div class="fd-actions">
-        <button type="button" data-action="hint">${esc(t.hint)}</button>
-        <button type="button" data-action="answer">${esc(t.answer)}</button>
-        <button type="button" data-action="again" hidden>${esc(t.again)}</button>
-        <button type="button" class="fd-primary" data-action="next" hidden>${esc(t.next)}</button>
-        <button type="button" data-action="list">${esc(t.list)}</button>
+      <div class="fd-win fd-msgwin">
+        <div class="fd-msgtext">
+          <p class="fd-status fd-px" aria-live="polite"></p>
+          <div class="fd-promo" hidden>
+            <span>${esc(t.promote)}</span>
+            <button type="button" data-promote="1">${esc(t.yes)}</button>
+            <button type="button" data-promote="0">${esc(t.no)}</button>
+          </div>
+          <p class="fd-note" aria-live="polite"></p>
+          <p class="fd-why" hidden></p>
+        </div>
+        <div class="fd-actions fd-commands">
+          <button type="button" class="fd-px" data-action="hint">${esc(t.hint)}</button>
+          <button type="button" class="fd-px fd-primary" data-action="answer">${esc(t.answer)}</button>
+          <button type="button" class="fd-px" data-action="again" hidden>${esc(g.again)}</button>
+          <button type="button" class="fd-px fd-primary" data-action="next" hidden>${esc(g.next)}</button>
+          ${openPosition ? `<button type="button" class="fd-px" data-action="open-ext">${esc(openLabel)}</button>` : ""}
+          <button type="button" class="fd-px" data-action="list">${esc(g.flee)}</button>
+        </div>
       </div>
     </section>
 
-    <section class="fd-study" hidden></section>`;
+    <section class="fd-study fd-win" hidden></section>`;
 
   const q = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const btn = (a: string) => q<HTMLButtonElement>(`[data-action="${a}"]`);
@@ -273,18 +418,29 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   const studyEl = q(".fd-study");
   const msgEl = q(".fd-msg");
   const importEl = q<HTMLDetailsElement>(".fd-import");
+  const backupEl = q<HTMLDetailsElement>(".fd-backup");
+  const regionWin = q(".fd-regionwin");
   const resultEl = q(".fd-import-result");
   const nameInput = q<HTMLInputElement>('[name="name"]');
   const sideSelect = q<HTMLSelectElement>('[name="side"]');
   const fileInput = q<HTMLInputElement>('[name="files"]');
   const pasteInput = q<HTMLTextAreaElement>('[name="paste"]');
   nameInput.value = read<string>(NAME_KEY, "");
-  nameInput.addEventListener("change", () => write(NAME_KEY, JSON.stringify(nameInput.value.trim())));
+  nameInput.addEventListener("change", () => {
+    write(NAME_KEY, JSON.stringify(nameInput.value.trim()));
+    renderList();
+  });
+  const playerName = () => nameInput.value.trim() || g.traveller;
 
   const statusOf = (d: Deck, today: string) => {
     const card = state.cards[d.id];
     const s = status(card, today);
     return { s, text: s === "later" ? fill(t.status.later, { date: card!.due.slice(5).replace("-", "/") }) : t.status[s] };
+  };
+  const questStatus = (d: Deck, today: string) => {
+    const card = state.cards[d.id];
+    const s = status(card, today);
+    return { s, text: s === "later" ? fill(g.q.later, { date: card!.due.slice(5).replace("-", "/") }) : g.q[s] };
   };
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") =>
@@ -300,8 +456,71 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     return b;
   };
 
+  const showRegion = (id: string) => {
+    region = id;
+    const r = regions.find((x) => x.id === id)!;
+    q(".fd-region-head").textContent = fill(g.questsOf, { place: r.name });
+    regionWin.querySelectorAll<HTMLElement>(".fd-region").forEach((x) => (x.hidden = x.dataset.region !== id));
+    root.querySelectorAll<HTMLButtonElement>(".fd-place").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.place === id)));
+  };
+
+  /** 今日のクエスト: 復習の日が来たもの → 未踏（次に出る順） */
+  const todayQuests = (today: string) => {
+    const due = allDecks().filter((d) => status(state.cards[d.id], today) === "due");
+    const fresh = [...userDecks, ...patternDecks, ...sampleDecks].filter((d) => status(state.cards[d.id], today) === "new");
+    return [...due, ...fresh].slice(0, 5);
+  };
+
+  const renderHero = (today: string) => {
+    const lv = levelOf(totalExp(state));
+    q(".fd-hero-name").textContent = playerName();
+    q(".fd-hero-title").textContent = titleOf(lv.level, lang);
+    q(".fd-lv").textContent = fill(g.lv, { n: lv.level });
+    q(".fd-lv-next").textContent = fill(g.toNext, { n: lv.need - lv.into });
+    q<HTMLElement>(".fd-gauge.exp > span").style.width = `${Math.round((lv.into / lv.need) * 100)}%`;
+    const counts = { new: 0, due: 0, later: 0 };
+    for (const d of allDecks()) counts[status(state.cards[d.id], today)]++;
+    q(".fd-c-clear").textContent = String(counts.later);
+    q(".fd-c-due").textContent = String(counts.due);
+    q(".fd-c-new").textContent = String(counts.new);
+  };
+
   const renderList = () => {
     const today = localDate();
+    renderHero(today);
+    // 今日のクエスト
+    const todayList = todayQuests(today);
+    q(".fd-today-list").replaceChildren(
+      ...(todayList.length
+        ? todayList.map((d) => {
+            const li = document.createElement("li");
+            const b = el("button", "fd-today-q");
+            b.type = "button";
+            const { s, text } = questStatus(d, today);
+            b.append(el("span", `fd-px fd-tag ${s}`, text.split("・")[0]!), el("span", "", deckLabel(d)));
+            b.addEventListener("click", () => begin(d));
+            li.append(b);
+            return li;
+          })
+        : [el("li", "fd-meta", g.todayDone)]),
+    );
+    // 地図の進み具合
+    for (const r of regions) {
+      const prog = root.querySelector<HTMLElement>(`.fd-place[data-place="${CSS.escape(r.id)}"] .fd-place-progress`)!;
+      const decks = r.kind === "set" ? patterns.filter((x) => x.set === r.set).map((x) => x.deck) : r.kind === "kifu" ? userDecks : sampleDecks;
+      const due = decks.filter((d) => status(state.cards[d.id], today) === "due").length;
+      const text = r.kind === "set" ? fill(g.progress, { a: decks.filter((d) => state.cards[d.id]).length, b: decks.length }) : fill(g.games, { n: r.kind === "kifu" ? userGames.length : sampleGames.length });
+      prog.textContent = due ? `${text} ◆${due}` : text;
+    }
+    // クエストのカード
+    for (const li of root.querySelectorAll<HTMLElement>(".fd-quest")) {
+      const p = patternOf.get(li.dataset.deck!);
+      if (!p) continue;
+      const { s, text } = questStatus(p.deck, today);
+      li.className = `fd-quest ${s}`;
+      li.querySelector(".fd-quest-status")!.textContent = text;
+      li.querySelector(".fd-quest-meta")!.textContent = `${enemyOf(p.deck)} · ${fill(t.quizN, { n: p.deck.quizCount })}`;
+    }
     for (const kind of ["game", "mistake"] as const) {
       root.querySelector(`.fd-deck-list[data-kind="${kind}"]`)?.replaceChildren(
         ...sampleDecks.filter((d) => d.kind === kind).map((d) => {
@@ -321,14 +540,14 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     }
     q(`.fd-deck-list[data-kind="user"]`).replaceChildren(
       ...userDecks.map((d) => {
-        const g = userGames.find((x) => x.id === d.game)!;
+        const u = userGames.find((x) => x.id === d.game)!;
         const li = el("li", "fd-user-deck");
         const sel = el("select", "fd-deck-side");
         sel.setAttribute("aria-label", t.side);
-        for (const v of [0, 1, 2] as const) sel.append(Object.assign(new Option(t.sideMark[v], String(v)), { selected: g.me === v }));
+        for (const v of [0, 1, 2] as const) sel.append(Object.assign(new Option(t.sideMark[v], String(v)), { selected: u.me === v }));
         sel.addEventListener("change", () => {
-          g.me = Number(sel.value) as Learner;
-          delete state.cards[g.id]; // 覚える側が変われば別の問題なので、記録はやり直す
+          u.me = Number(sel.value) as Learner;
+          delete state.cards[u.id]; // 覚える側が変われば別の問題なので、記録はやり直す
           save();
           saveGames();
           refreshGames();
@@ -340,8 +559,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
         del.setAttribute("aria-label", t.remove);
         del.addEventListener("click", () => {
           if (!window.confirm(t.removeAsk)) return;
-          userGames = userGames.filter((x) => x.id !== g.id);
-          delete state.cards[g.id];
+          userGames = userGames.filter((x) => x.id !== u.id);
+          delete state.cards[u.id];
           save();
           saveGames();
           refreshGames();
@@ -351,7 +570,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
         return li;
       }),
     );
-    q(".fd-mine").hidden = !userDecks.length;
+    q(".fd-mine-empty").hidden = !!userDecks.length;
+    q(".fd-mine-note").hidden = !userDecks.length;
   };
 
   /** 一覧の並び順で、after の次から（最後まで行ったら上に戻って）まだ解いていないか復習の日が来た問題を選ぶ */
@@ -367,7 +587,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
       after,
     );
   /** 解いた直後は、同じ一覧（定跡セット・読み込んだ棋譜・対局・悪手の問題）の次の問題へ進む。
-   *  「始める」からは 今日の復習 → 読み込んだ棋譜の未着手 → （読み込んだ棋譜がなければ）定跡セット・サンプルの未着手 */
+   *  「冒険に出る」からは 今日の復習 → 読み込んだ棋譜の未着手 → （読み込んだ棋譜がなければ）定跡セット・サンプルの未着手 */
   const nextDeck = (after?: Deck) => {
     if (after?.kind === "pattern") return nextPattern(patternOf.get(after.id)!.set, after);
     if (after) return nextIn(userDecks.some((d) => d.id === after.id) ? userDecks : sampleDecks.filter((d) => d.kind === after.kind), after);
@@ -377,11 +597,11 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   };
 
   // ---------- 読み込み ----------
-  const learnerFor = (g: { sente?: string; gote?: string }): Learner => {
+  const learnerFor = (x: { sente?: string; gote?: string }): Learner => {
     const v = sideSelect.value;
     if (v !== "auto") return Number(v) as Learner;
     const name = nameInput.value.trim().toLowerCase();
-    if (name && g.gote?.toLowerCase().includes(name) && !g.sente?.toLowerCase().includes(name)) return 1;
+    if (name && x.gote?.toLowerCase().includes(name) && !x.sente?.toLowerCase().includes(name)) return 1;
     return 0;
   };
 
@@ -389,7 +609,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     try {
       const p = parseKifu(text);
       const id = kifuId(p.kifu);
-      if (userGames.some((g) => g.id === id)) {
+      if (userGames.some((x) => x.id === id)) {
         out.dup++;
         return;
       }
@@ -405,11 +625,11 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   const restore = (text: string, out: Outcome) => {
     const b = JSON.parse(text) as { app?: string; games?: UserGame[]; progress?: ReviewState };
     if (!BACKUP_APPS.includes(b.app ?? "")) throw new KifuError("format");
-    let g = 0, c = 0;
+    let gn = 0, c = 0;
     for (const x of b.games ?? []) {
       if (!x?.id || !Array.isArray(x.kifu) || userGames.some((y) => y.id === x.id)) continue;
       userGames.push(x);
-      g++;
+      gn++;
     }
     for (const [id, card] of Object.entries(b.progress?.cards ?? {}) as [string, CardState][]) {
       const mine = state.cards[id];
@@ -418,7 +638,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
         c++;
       }
     }
-    out.restored = { g, c };
+    out.restored = { g: gn, c };
   };
 
   const report = (out: Outcome) => {
@@ -433,6 +653,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
       ...out.errors,
     ].filter(Boolean);
     resultEl.replaceChildren(...lines.map((s) => el("span", "", s)));
+    if (out.added) showRegion("kifu");
   };
 
   fileInput.addEventListener("change", async () => {
@@ -467,7 +688,9 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   const titleEl = q(".fd-board .fd-title");
   const statusEl = q(".fd-status");
   const noteEl = q(".fd-note");
+  const whyEl = q(".fd-why");
   const promo = q(".fd-promo");
+  const sprite = q(".fd-sprite");
   const handRow = (who: "top" | "bottom") => ({
     label: q(`[data-who="${who}"] .fd-hand-label`),
     pieces: q(`[data-who="${who}"] .fd-hand-pieces`),
@@ -511,6 +734,19 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   let timer = 0;
   let finished = false;
   let lastTo = -1;
+  // 戦闘の状態
+  let enemy = "";
+  let hits = 0;
+  let playerHp = PLAYER_HP;
+  let combo = 0;
+  let boardTitle = "";
+  let log: string[] = [];
+
+  /** 会話のウィンドウに 1 行足す（直近 3 行だけ出す） */
+  const say = (s: string) => {
+    log = [...log, s].slice(-3);
+    noteEl.replaceChildren(...log.map((x, i) => el("span", i === log.length - 1 ? "now" : "", x)));
+  };
 
   const koma = (code: number) => {
     const k = document.createElement("span");
@@ -539,6 +775,19 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   const targets = () => {
     if (selected === null) return [];
     return selected >= 0 ? legal.filter((m) => m.from === selected) : legal.filter((m) => m.from < 0 && m.piece === -1 - selected!);
+  };
+
+  const enemyHp = () => (finished ? 0 : Math.max(0, Math.round(100 * (1 - hits / Math.max(1, deck.quizCount)))));
+
+  const renderBattle = () => {
+    const hp = enemyHp();
+    q(".fd-enemy-hp").textContent = `${hp} / 100`;
+    q<HTMLElement>(".fd-gauge.hp > span").style.width = `${hp}%`;
+    q(".fd-player-hp").textContent = `${playerHp} / ${PLAYER_HP}`;
+    q(".fd-hearts").replaceChildren(...Array.from({ length: PLAYER_HP }, (_, i) => el("span", i < playerHp ? "full" : "")));
+    q(".fd-combo").textContent = String(combo);
+    q(".fd-hints").textContent = fill(g.hintsUsed, { n: result.hints });
+    sprite.classList.toggle("down", finished);
   };
 
   const render = () => {
@@ -581,7 +830,9 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     promo.hidden = !pending;
     btn("hint").hidden = btn("answer").hidden = !quiz;
     btn("next").hidden = btn("again").hidden = !finished;
+    btn("list").textContent = finished ? g.backToMap : g.flee;
     root.classList.toggle("busy", !quiz && !finished);
+    renderBattle();
   };
 
   const label = (p: Position, m: Move) => notation(p.side, m, -1);
@@ -604,35 +855,41 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     clearTimeout(timer);
     if (ply >= deck.end) return finish();
     if (isQuiz()) {
-      statusEl.textContent = deck.kind === "mistake" ? t.findBest : deck.kind === "pattern" ? tx(patternOf.get(deck.id)!.set.prompt) : t.yourTurn;
+      statusEl.textContent = deck.kind === "mistake" ? t.findBest : g.yourMove;
       render();
       return;
     }
     const m = replayOf(game.id).moves[ply]!;
     if (isMine(game, ply + 1) && deck.kind === "pattern") {
       // 定跡セットの伸ばした手で、要所でない手は覚えなくてよい
-      noteEl.textContent = fill(t.flow, { label: label(pos, m) });
+      say(fill(t.flow, { label: label(pos, m) }));
       statusEl.textContent = "";
       render();
       timer = window.setTimeout(() => advance(m), OPP_DELAY * 2);
     } else if (isMine(game, ply + 1)) {
       // 評価値を大きく落とした手は覚えなくてよい。最善手を見せて棋譜の手で進める
-      noteEl.textContent = fill(t.skip, { label: label(pos, m), loss: lossAt(game, ply + 1) ?? 0, best: game.best?.[ply] ?? "" });
+      say(fill(t.skip, { label: label(pos, m), loss: lossAt(game, ply + 1) ?? 0, best: game.best?.[ply] ?? "" }));
       statusEl.textContent = "";
       render();
       timer = window.setTimeout(() => advance(m), SKIP_DELAY);
     } else {
-      statusEl.textContent = t.opp;
+      statusEl.textContent = fill(g.oppTurn, { enemy });
       render();
       timer = window.setTimeout(() => {
         const lab = label(pos, m);
-        advance(m);
-        // 定跡セットでは、名前の付いた相手の手（超急戦・穴熊など）を盤の下に出す
+        // 定跡セットでは、名前の付いた相手の手（超急戦・穴熊など）も出す
         const p = deck.kind === "pattern" ? patternOf.get(deck.id) : undefined;
-        const name = p ? moveNames.get(p.set.id)!.get(game.kifu.slice(0, ply).join(",")) : undefined;
-        if (name) noteEl.textContent = `${lab}：${tx(name)}`;
+        const name = p ? moveNames.get(p.set.id)!.get(game.kifu.slice(0, ply + 1).join(",")) : undefined;
+        say(name ? fill(g.oppMovedNamed, { enemy, move: lab, name: tx(name) }) : fill(g.oppMoved, { enemy, move: lab }));
+        advance(m);
       }, OPP_DELAY);
     }
+  };
+
+  const shake = () => {
+    sprite.classList.remove("hit");
+    void sprite.offsetWidth; // アニメーションをやり直す
+    sprite.classList.add("hit");
   };
 
   const tryMove = (m: Move) => {
@@ -640,32 +897,49 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     if (!ok) {
       if (!missedThis) result.mistakes[ply + 1] = (result.mistakes[ply + 1] ?? 0) + 1;
       missedThis = true;
+      combo = 0;
       selected = null;
       pending = null;
-      statusEl.textContent = t.wrong;
+      say(playerHp > 0 ? g.miss : g.missEmpty);
+      playerHp = Math.max(0, playerHp - 1);
+      root.classList.remove("ouch");
+      void root.offsetWidth;
+      root.classList.add("ouch");
       render();
       return;
     }
     result.total++;
-    if (!missedThis && !hintLevel) result.firstTry++;
+    const clean = !missedThis && !hintLevel;
+    if (clean) result.firstTry++;
     if (hintLevel) result.hints++;
-    noteEl.textContent = "";
+    combo = clean ? combo + 1 : 0;
+    const before = enemyHp();
+    hits++;
+    const dmg = Math.max(1, before - Math.max(0, Math.round(100 * (1 - hits / Math.max(1, deck.quizCount)))));
+    say(fill(clean ? g.crit : g.hit, { enemy, dmg }));
     if (deck.kind === "mistake") {
       const real = replayOf(game.id).moves[ply]!;
-      noteEl.textContent = fill(t.played, { label: label(pos, real), loss: deck.loss!, best: label(pos, m) });
+      say(fill(t.played, { label: label(pos, real), loss: deck.loss!, best: label(pos, m) }));
     }
-    statusEl.textContent = t.right;
+    shake();
     advance(m);
   };
 
   const finish = () => {
     finished = true;
     const today = localDate();
+    const lvBefore = levelOf(totalExp(state)).level;
     const card = schedule(state.cards[deck.id], result, today);
     state.cards[deck.id] = card;
     save();
-    statusEl.textContent = fill(t.done, { first: result.firstTry, total: result.total, hints: result.hints, date: card.due });
-    if (deck.kind === "pattern") noteEl.textContent = tx(patternOf.get(deck.id)!.line.why);
+    const gained = expOf(card.history.at(-1)!);
+    const lv = levelOf(totalExp(state)).level;
+    say(fill(g.defeated, { enemy, exp: gained }));
+    if (lv > lvBefore) say(fill(g.levelUp, { n: lv, title: titleOf(lv, lang) }));
+    statusEl.textContent = fill(g.result, { first: result.firstTry, total: result.total, hints: result.hints, date: card.due });
+    const why = deck.kind === "pattern" ? tx(patternOf.get(deck.id)!.line.why) : "";
+    whyEl.textContent = why;
+    whyEl.hidden = !why;
     render();
   };
 
@@ -689,9 +963,23 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     missedThis = false;
     finished = false;
     result = { total: 0, firstTry: 0, hints: 0, mistakes: {} };
+    enemy = enemyOf(d);
+    hits = 0;
+    playerHp = PLAYER_HP;
+    combo = 0;
+    log = [];
     const p2 = d.kind === "pattern" ? patternOf.get(d.id) : undefined;
-    titleEl.textContent = p2 ? `${tx(p2.set.name)} ／ ${deckLabel(d)}` : deckLabel(d);
-    noteEl.textContent = "";
+    boardTitle = p2 ? `${tx(p2.set.name)} ／ ${deckLabel(d)}` : deckLabel(d);
+    if (p2) {
+      const n = treeOrder(p2.set.lines).indexOf(p2.line) + 1;
+      titleEl.textContent = `${placeOf(p2.set)} ／ ${fill(g.questN, { n })}`;
+    } else titleEl.textContent = regions.find((r) => r.id === (userDecks.includes(d) ? "kifu" : "sample"))?.name ?? "";
+    q(".fd-enemy-name").textContent = enemy;
+    q(".fd-enemy-desc").textContent = deckLabel(d);
+    q(".fd-sprite > span").textContent = glyphOf(d, enemy);
+    q(".fd-player-name").textContent = `${playerName()} ${fill(g.lv, { n: levelOf(totalExp(state)).level })}`;
+    whyEl.hidden = true;
+    say(fill(g.appear, { enemy }));
 
     // 覚える側を手前（下）に置く。後手なら盤を 180 度回す
     const flip = view === 1;
@@ -702,8 +990,9 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     listEl.hidden = true;
     studyEl.hidden = true;
     root.classList.remove("studying");
+    root.classList.add("battling");
     boardEl.hidden = false;
-    boardEl.scrollIntoView({ block: "start" });
+    root.scrollIntoView({ block: "start" });
     step();
   };
 
@@ -711,7 +1000,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     clearTimeout(timer);
     boardEl.hidden = true;
     studyEl.hidden = true;
-    root.classList.remove("studying");
+    root.classList.remove("studying", "battling");
     listEl.hidden = false;
     renderList();
   };
@@ -722,8 +1011,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     names: (s) => moveNames.get(s.id)!,
     onPractice: (s, l) => begin(patternOf.get(s.deckPrefix + l.id)!.deck),
     onBack: toList,
+    open: openPosition ? { label: openLabel, fn: openAt } : undefined,
   });
-
 
   const onSquare = (sq: number) => {
     if (!isQuiz()) return;
@@ -768,13 +1057,28 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     d ? begin(d) : toList();
   });
   btn("list").addEventListener("click", toList);
+  root.querySelector('[data-action="open-ext"]')?.addEventListener("click", () => openAt(game.kifu, ply, boardTitle));
 
-  // 定跡セットのボタン（枝の先の練習・セットを始める・すべて開く／閉じる）
-  root.querySelector(".fd-sets")?.addEventListener("click", (e) => {
+  // 地図の土地とメニュー
+  root.querySelector(".fd-map")!.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".fd-place");
+    if (b) showRegion(b.dataset.place!);
+  });
+  root.querySelector(".fd-menu")!.addEventListener("click", (e) => {
+    const m = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-menu]")?.dataset.menu;
+    const target = m === "import" ? importEl : m === "backup" ? backupEl : null;
+    if (!target) return;
+    target.open = true;
+    target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+
+  // クエストと定跡の木のボタン（戦う・流れと解説・木の枝の先の練習・セットを始める・すべて開く／閉じる）
+  regionWin.addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
+    const setEl = target.closest<HTMLElement>("[data-set]");
+    const set = setEl ? sets.find((s) => s.id === setEl.dataset.set) : undefined;
     const studyBtn = target.closest<HTMLButtonElement>(".fd-tr-study");
-    if (studyBtn) {
-      const set = sets.find((s) => s.id === studyBtn.closest<HTMLElement>(".fd-set")!.dataset.set)!;
+    if (studyBtn && set) {
       const line = set.lines.find((l) => l.id === studyBtn.dataset.line)!;
       void studyReady.then(() => {
         clearTimeout(timer);
@@ -783,21 +1087,20 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
         boardEl.hidden = true;
         studyEl.hidden = false;
         root.classList.add("studying");
-        studyEl.scrollIntoView({ block: "start" });
+        root.scrollIntoView({ block: "start" });
       });
       return;
     }
-    const play = target.closest<HTMLButtonElement>(".fd-tr-play");
+    const play = target.closest<HTMLButtonElement>(".fd-tr-play, .fd-quest-fight");
     if (play) {
       const d = patternOf.get(play.dataset.deck!);
       if (d) begin(d.deck);
       return;
     }
     const action = target.closest<HTMLButtonElement>("[data-action]")?.dataset.action;
-    const setEl = target.closest<HTMLElement>(".fd-set");
-    if (!action || !setEl) return;
+    if (!action || !setEl || !set) return;
     if (action === "start-set") {
-      const d = nextPattern(sets.find((s) => s.id === setEl.dataset.set)!);
+      const d = nextPattern(set);
       if (d) begin(d);
       else msgEl.textContent = t.nothing;
     } else if (action === "tree-open" || action === "tree-close") {
@@ -824,6 +1127,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     renderList();
   });
 
+  showRegion(region);
   renderList();
   importEl.open = !userDecks.length && !sets.length;
   return () => clearTimeout(timer);
