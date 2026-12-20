@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { WORDS } from "../src/i18n";
-import { buildTree, checkLines, namesByPath, treeHtml } from "../src/tree";
+import { buildTree, checkLines, namesByPath, treeHtml, treeOrder } from "../src/tree";
+import { builtinSets } from "../src/sets";
 import type { Line } from "../src/sets";
 
 const t = (s: string) => ({ ja: s, en: s, zh: s });
@@ -39,4 +40,16 @@ test("HTML は文字をエスケープし、練習のボタンに記録の ID �
   expect(html).toContain('data-deck="x-a"');
   expect(html).toContain("B &lt;b&gt;");
   expect(html).not.toContain("<b>");
+});
+
+test("出題の順は木に並ぶ順（上から）と同じ", () => {
+  for (const s of builtinSets) {
+    const shown = ([0, 1] as const)
+      .map((side) => treeHtml(buildTree(s.lines, side), "ja", WORDS.ja.tree, s.deckPrefix))
+      .join("")
+      .match(/data-deck="[^"]+"/g)!
+      .map((x) => x.slice(11 + s.deckPrefix.length, -1));
+    expect(treeOrder(s.lines).map((l) => l.id)).toEqual(shown);
+    expect(shown.length).toBe(s.lines.length);
+  }
 });

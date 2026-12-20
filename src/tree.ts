@@ -72,6 +72,17 @@ export function buildTree(lines: Line[], side: Side): TreeNode {
   return root;
 }
 
+/** 木に並ぶ順（先手番の木 → 後手番の木、それぞれ上から）の手順。treeHtml と同じく、その局面で終わる手順を枝より先に置く */
+export function treeOrder(lines: Line[]): Line[] {
+  const out: Line[] = [];
+  const walk = (n: TreeNode) => {
+    out.push(...n.ends);
+    n.children.forEach(walk);
+  };
+  for (const side of [0, 1] as const) walk(buildTree(lines, side));
+  return out;
+}
+
 /** 練習中に盤の下へ出す相手の手の名前。キーは初手からの手順（短い形を , でつなぐ） */
 export function namesByPath(lines: Line[]): Map<string, Text> {
   const out = new Map<string, Text>();

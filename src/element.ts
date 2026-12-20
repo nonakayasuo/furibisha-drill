@@ -13,7 +13,7 @@ import { fileOf, kindOf, legalMoves, makeMove, NAMES, notation, ownerOf, rankOf,
 import { bestMoves, buildDecks, gameDeck, isMine, lossAt, patternGame, replay, sameMove, toMove, BAD_LOSS, type Deck, type DrillGame, type Learner } from "./drill";
 import { decodeKifu, kifuId, KifuError, parseKifu } from "./kifu-parse";
 import { EMPTY_STATE, localDate, schedule, status, type CardState, type ReviewState, type SessionResult } from "./srs";
-import { buildTree, checkLines, namesByPath, treeHtml } from "./tree";
+import { buildTree, checkLines, namesByPath, treeHtml, treeOrder } from "./tree";
 import { builtinSets, type Lang, type Line, type OpeningSet, type Text } from "./sets";
 import { fill, WORDS, type Words } from "./i18n";
 import { STYLE } from "./style";
@@ -107,8 +107,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
   const sampleGames: SampleGame[] = samples?.games ?? [];
   const sampleDecks = buildDecks(sampleGames);
   const sampleLabels = new Map(sampleGames.map((g) => [g.id, g.label]));
-  // 定跡セット。手順ごとに初手から出題する。記録の ID は deckPrefix + 手順の ID
-  const patterns: Pattern[] = sets.flatMap((set) => set.lines.map((line) => ({ set, line, ...patternGame(set.deckPrefix + line.id, line.side, [], line.moves) })));
+  // 定跡セット。手順ごとに初手から出題する。記録の ID は deckPrefix + 手順の ID。並びは木の上から順
+  const patterns: Pattern[] = sets.flatMap((set) => treeOrder(set.lines).map((line) => ({ set, line, ...patternGame(set.deckPrefix + line.id, line.side, [], line.moves) })));
   const patternOf = new Map(patterns.map((x) => [x.deck.id, x]));
   const moveNames = new Map(sets.map((s) => [s.id, namesByPath(s.lines)]));
   const patternDecks = patterns.map((x) => x.deck);
@@ -333,11 +333,13 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     const find = (list: Deck[], s: string) => list.find((d) => d.id !== after?.id && status(state.cards[d.id], today) === s);
     return find(allDecks(), "due") ?? find(userDecks, "new") ?? (userDecks.length ? null : find(patternDecks, "new") ?? find(sampleDecks, "new")) ?? null;
   };
+  /** 木の上から順に、まだ解いていないか復習の日が来た手順を選ぶ。解いた直後なら、その手順の次から探す（最後まで行ったら上に戻る） */
   const nextPattern = (set: OpeningSet, after?: Deck) => {
     const today = localDate();
     const list = patterns.filter((x) => x.set === set).map((x) => x.deck);
-    const find = (s: string) => list.find((d) => d.id !== after?.id && status(state.cards[d.id], today) === s);
-    return find("due") ?? find("new") ?? null;
+    const i = after ? list.findIndex((d) => d.id === after.id) : -1;
+    const order = [...list.slice(i + 1), ...list.slice(0, i + 1)];
+    return order.find((d) => d.id !== after?.id && status(state.cards[d.id], today) !== "later") ?? null;
   };
 
   // ---------- 読み込み ----------
