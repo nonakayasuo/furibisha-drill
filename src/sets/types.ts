@@ -34,6 +34,8 @@ export type OpeningSet = {
   /** 練習中の「あなたの番」の文言 */
   prompt: Text;
   lines: Line[];
+  /** 作戦の手（その戦法を選ぶための手。評価値が少し下がっても指す）。「流れと解説」で、最善との差に注を付ける */
+  strategy?: string[];
   /** 「流れと解説」のデータ（scripts/study.ts が作る）。大きいので、使うときに読み込む */
   study?: () => Promise<Study>;
 };

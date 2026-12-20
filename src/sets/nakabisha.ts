@@ -364,5 +364,7 @@ export const nakabisha: OpeningSet = {
   },
   prompt: t("中飛車の手を指してください", "Play the Central Rook move", "请走出中飞车一方的着法"),
   lines,
+  // 中飛車を選ぶための手（▲5六歩・▲5八飛・▲5五歩・△3四歩・△5四歩・△5二飛・△4四歩）
+  strategy: ["5756", "2858", "5655", "3334", "5354", "8252", "4344"],
   study: () => import("./nakabisha-study").then((m) => m.default),
 };

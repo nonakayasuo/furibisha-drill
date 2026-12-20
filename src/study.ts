@@ -60,7 +60,7 @@ export const STUDY_WORDS: Record<Lang, StudyWords> = {
     evalWords: ["互角", "自分が少し良い", "自分が良い", "自分が優勢", "自分が勝勢"],
     evalWordsBad: ["互角", "相手が少し良い", "相手が良い", "相手が優勢", "相手が勝勢"],
     you: "自分", opp: "相手", mine: "自分の手", theirs: "相手の手",
-    best: "最善手", worse: "最善の {best} より {d} 低い", strategy: "（中飛車を選ぶための作戦の手）",
+    best: "最善手", worse: "最善の {best} より {d} 低い", strategy: "（この戦法を選ぶための作戦の手）",
     engineFrom: "ここから先は定跡の手順ではなく、エンジン（{engine}）が両者に最善を指させた読み。",
     key: "★要所：ほかの手だと {d} 以上悪くなるので、練習で答える手", answer: "★この手順の答え",
     altMine: "{n}手目（あなたの番）：本線は {move}。ほかの手を指すと？",
@@ -86,7 +86,7 @@ export const STUDY_WORDS: Record<Lang, StudyWords> = {
     evalWords: ["even", "you are slightly better", "you are better", "you are clearly better", "you are winning"],
     evalWordsBad: ["even", "they are slightly better", "they are better", "they are clearly better", "they are winning"],
     you: "you", opp: "opp.", mine: "your move", theirs: "opponent's move",
-    best: "best move", worse: "{d} below the best ({best})", strategy: " (a strategic move to choose Central Rook)",
+    best: "best move", worse: "{d} below the best ({best})", strategy: " (a strategic move that chooses this opening)",
     engineFrom: "From here on this is not opening theory but the engine ({engine}) playing best moves for both sides.",
     key: "★ Key move: anything else is {d}+ worse, so it is asked in practice", answer: "★ The answer of this line",
     altMine: "Move {n} is yours. The main line is {move}. If you play something else:",
@@ -112,7 +112,7 @@ export const STUDY_WORDS: Record<Lang, StudyWords> = {
     evalWords: ["均势", "自己稍好", "自己较好", "自己优势", "自己胜势"],
     evalWordsBad: ["均势", "对方稍好", "对方较好", "对方优势", "对方胜势"],
     you: "自己", opp: "对方", mine: "自己的着法", theirs: "对方的着法",
-    best: "最善手", worse: "比最善的 {best} 低 {d}", strategy: "（为了选择中飞车的作战着法）",
+    best: "最善手", worse: "比最善的 {best} 低 {d}", strategy: "（为了选择这个战法的作战着法）",
     engineFrom: "从这里开始不是定式，而是引擎（{engine}）让双方都走最善的读法。",
     key: "★要点：走别的着法会差 {d} 以上，练习时要回答", answer: "★这条手顺的答案",
     altMine: "第 {n} 手轮到你。主线是 {move}。如果走别的：",
@@ -270,8 +270,8 @@ export function mountStudy(
       if (c[0]![0] === moves[i]) out.push(`<p class="fd-st-q"><span class="fd-st-verdict good">${esc(w.best)}</span></p>`);
       else if (hit) {
         const d = c[0]![1] - hit[1];
-        // 中飛車を選ぶための作戦の手（5 筋の歩・5 筋への飛車・角道を開け閉めする歩）は、少し評価値が下がっても指す
-        const strategic = mine(i) && i < line.moves.length && d > 50 && /^(5\d5\d|[28]\d5\d|3334|4344|7776|6766)$/.test(moves[i]!) && (kindOf(m.piece) === 1 || kindOf(m.piece) === 7);
+        // 戦法を選ぶための作戦の手は、少し評価値が下がっても指す
+        const strategic = mine(i) && i < line.moves.length && d > 50 && !!set.strategy?.includes(moves[i]!);
         out.push(`<p class="fd-st-q">${esc(fillS(w.worse, { best: plain(before, c[0]![0]), d }))}${strategic ? esc(w.strategy) : ""}</p>`);
       }
     }
