@@ -325,21 +325,26 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[]): 
     q(".fd-mine").hidden = !userDecks.length;
   };
 
-  /** 今日の復習 → 読み込んだ棋譜の未着手 → （読み込んだ棋譜がなければ）定跡セット・サンプルの未着手。
-   *  定跡セットを解いている途中なら、同じセットの中だけで次を選ぶ */
+  /** 一覧の並び順で、after の次から（最後まで行ったら上に戻って）まだ解いていないか復習の日が来た問題を選ぶ */
+  const nextIn = (list: Deck[], after?: Deck) => {
+    const today = localDate();
+    const i = after ? list.findIndex((d) => d.id === after.id) : -1;
+    return [...list.slice(i + 1), ...list.slice(0, i + 1)].find((d) => d.id !== after?.id && status(state.cards[d.id], today) !== "later") ?? null;
+  };
+  /** 定跡セットは木の上から順 */
+  const nextPattern = (set: OpeningSet, after?: Deck) =>
+    nextIn(
+      patterns.filter((x) => x.set === set).map((x) => x.deck),
+      after,
+    );
+  /** 解いた直後は、同じ一覧（定跡セット・読み込んだ棋譜・対局・悪手の問題）の次の問題へ進む。
+   *  「始める」からは 今日の復習 → 読み込んだ棋譜の未着手 → （読み込んだ棋譜がなければ）定跡セット・サンプルの未着手 */
   const nextDeck = (after?: Deck) => {
     if (after?.kind === "pattern") return nextPattern(patternOf.get(after.id)!.set, after);
+    if (after) return nextIn(userDecks.some((d) => d.id === after.id) ? userDecks : sampleDecks.filter((d) => d.kind === after.kind), after);
     const today = localDate();
-    const find = (list: Deck[], s: string) => list.find((d) => d.id !== after?.id && status(state.cards[d.id], today) === s);
+    const find = (list: Deck[], s: string) => list.find((d) => status(state.cards[d.id], today) === s);
     return find(allDecks(), "due") ?? find(userDecks, "new") ?? (userDecks.length ? null : find(patternDecks, "new") ?? find(sampleDecks, "new")) ?? null;
-  };
-  /** 木の上から順に、まだ解いていないか復習の日が来た手順を選ぶ。解いた直後なら、その手順の次から探す（最後まで行ったら上に戻る） */
-  const nextPattern = (set: OpeningSet, after?: Deck) => {
-    const today = localDate();
-    const list = patterns.filter((x) => x.set === set).map((x) => x.deck);
-    const i = after ? list.findIndex((d) => d.id === after.id) : -1;
-    const order = [...list.slice(i + 1), ...list.slice(0, i + 1)];
-    return order.find((d) => d.id !== after?.id && status(state.cards[d.id], today) !== "later") ?? null;
   };
 
   // ---------- 読み込み ----------
