@@ -11,6 +11,7 @@
 // 「流れと解説」（ainaka-study.ts）は scripts/study.ts が作る
 // 解説の文章はこのリポジトリのために書いたもの。市販の講座・書籍・記事の手順は写していない
 import type { Line, OpeningSet, Text } from "./types";
+import { NAKABISHA_TIPS } from "./nakabisha";
 
 const t = (ja: string, en: string, zh: string): Text => ({ ja, en, zh });
 
@@ -155,5 +156,6 @@ export const ainaka: OpeningSet = {
   lines,
   // 中飛車を選ぶための手（▲5六歩・▲5八飛・△3四歩・△5四歩・△5二飛）
   strategy: ["5756", "2858", "3334", "5354", "8252"],
+  tips: NAKABISHA_TIPS,
   study: () => import("./ainaka-study").then((m) => m.default),
 };

@@ -142,14 +142,38 @@ furibisha-drill .fd-set { margin-top: 1.2rem; padding-top: 0.6rem; border-top: 1
 furibisha-drill .fd-mine-empty { padding: 10px 12px; border: 1px dashed var(--fd-rule-strong); border-radius: 6px; }
 furibisha-drill .fd-import > summary > h2, furibisha-drill .fd-backup > summary > h2 { font-size: 1.1rem; margin: 0; }
 
-/* 戦闘: 敵・盤・主人公。広い画面では 3 列、狭い画面では縦に並べる */
+/* 戦闘: 敵・盤・主人公と会話の窓。広い画面では 3 列にし、会話の窓（状況・TIPS・コマンド）を主人公の下に置いて、
+   盤と一緒に 1 画面に収める。中くらいの画面では盤を画面の高さに合わせて縮め、狭い画面では縦に並べる */
 furibisha-drill.battling { max-width: 76rem; }
 furibisha-drill .fd-board { display: grid; gap: 18px; }
 furibisha-drill .fd-battle { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-@container (min-width: 60rem) { furibisha-drill .fd-battle { grid-template-columns: 15rem minmax(0, 34rem) 13rem; justify-content: center; } }
+@container (min-width: 60rem) {
+  furibisha-drill .fd-board {
+    grid-template-columns: 14rem minmax(0, 34rem) minmax(17rem, 22rem); grid-template-rows: auto 1fr;
+    grid-template-areas: "enemy field side" "enemy field msg"; justify-content: center; align-items: start; gap: 16px;
+  }
+  furibisha-drill .fd-battle { display: contents; }
+  furibisha-drill .fd-enemy { grid-area: enemy; }
+  furibisha-drill .fd-field { grid-area: field; justify-self: center; width: 100%; max-width: max(22rem, calc((100svh - 11rem) / 1.1)); }
+  furibisha-drill .fd-player { grid-area: side; }
+  furibisha-drill .fd-msgwin { grid-area: msg; }
+  furibisha-drill.freeplay .fd-board { grid-template-columns: minmax(0, 34rem) minmax(18rem, 26rem); grid-template-areas: "field side" "field msg"; }
+  furibisha-drill.freeplay .fd-free { grid-area: side; }
+  /* 右の列の会話の窓は 状況 → コマンド → 会話の記録・理由・TIPS の順にし、コマンドがいつも見えるようにする */
+  furibisha-drill.battling .fd-msgwin { display: grid; gap: 10px; }
+  furibisha-drill.battling .fd-msgtext { display: contents; }
+  furibisha-drill.battling .fd-status { order: 0; font-size: 1.1rem; }
+  furibisha-drill.battling .fd-promo { order: 1; }
+  furibisha-drill.battling .fd-commands { order: 2; }
+  furibisha-drill.battling .fd-note { order: 3; min-height: 0; }
+  furibisha-drill.battling .fd-why { order: 4; }
+  furibisha-drill.battling .fd-tip { order: 5; }
+  furibisha-drill.battling .fd-player .fd-meta { display: none; }
+}
 @container (min-width: 40rem) and (max-width: 59.99rem) {
   furibisha-drill .fd-battle { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  furibisha-drill .fd-field { grid-column: 1 / -1; grid-row: 2; justify-self: center; width: min(100%, 34rem); }
+  /* 盤の下の会話の窓まで 1 画面に入るよう、盤を画面の高さに合わせて縮める（小さくしすぎない） */
+  furibisha-drill .fd-field { grid-column: 1 / -1; grid-row: 2; justify-self: center; width: min(100%, 34rem, max(20rem, calc((100svh - 22rem) / 1.1))); }
 }
 furibisha-drill .fd-field { display: grid; gap: 8px; min-width: 0; }
 }
@@ -179,6 +203,28 @@ furibisha-drill .fd-msgtext { flex: 999 1 26rem; min-width: 0; display: grid; ga
 furibisha-drill .fd-commands { flex: 1 1 21rem; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 furibisha-drill .fd-commands button { width: 100%; }
 furibisha-drill .fd-why { padding: 8px 12px; border-left: 4px solid var(--fd-gold); background: var(--fd-deep); font-size: 0.92rem; }
+/* TIPS（その手を指す理由） */
+furibisha-drill .fd-tip { padding: 8px 12px; border-left: 4px solid var(--fd-blue); background: var(--fd-deep); font-size: 0.92rem; }
+furibisha-drill .fd-tip-head { margin: 0 0 4px; font-weight: 700; color: var(--fd-blue); }
+furibisha-drill .fd-tip ul { margin: 0; padding-left: 1.2em; display: grid; gap: 3px; }
+furibisha-drill [data-action="opp-mode"][aria-pressed="true"] { border-color: var(--fd-blue); color: var(--fd-blue); }
+
+/* 自由に指す（検討）: 敵と主人公の窓のかわりに、評価値と指した手の窓を出す */
+furibisha-drill.freeplay .fd-enemy, furibisha-drill.freeplay .fd-player { display: none; }
+furibisha-drill .fd-free { display: grid; gap: 10px; align-content: start; min-width: 0; }
+furibisha-drill .fd-free h2 { margin: 0; font-size: 1.2rem; }
+furibisha-drill .fd-free h3 { margin: 4px 0 0; font-size: 0.95rem; }
+furibisha-drill .fd-free p { margin: 0; }
+furibisha-drill .fd-free-noeval { color: var(--fd-ink-soft); }
+furibisha-drill .fd-free-last { padding: 8px 12px; border-left: 4px solid var(--fd-ink-soft); background: var(--fd-deep); display: grid; gap: 2px; }
+furibisha-drill .fd-free-last.mine { border-left-color: var(--fd-gold); }
+furibisha-drill .fd-free-moves { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 15rem; overflow: auto; }
+furibisha-drill .fd-free-moves button { width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 2px 8px; border: 0; border-radius: 4px; background: transparent; cursor: pointer; text-align: left; font-family: var(--fd-font-koma); color: var(--fd-ink-soft); }
+furibisha-drill .fd-free-moves li.mine button { color: var(--fd-ink); font-weight: 700; }
+furibisha-drill .fd-free-moves li.now button { background: var(--fd-ink); color: var(--fd-paper); }
+furibisha-drill .fd-free-sc { font-variant-numeric: tabular-nums; font-family: var(--fd-font-game); }
+@container (min-width: 40rem) and (max-width: 59.99rem) { furibisha-drill.freeplay .fd-free { grid-column: 1 / -1; grid-row: 3; } }
+furibisha-drill .fd-st-free { margin: 0; text-align: center; }
 
 /* 流れと解説（RPG の窓の中） */
 furibisha-drill .fd-study.fd-win { padding: 18px; }
@@ -380,6 +426,8 @@ furibisha-drill .fd-sq.sel { background: rgb(255 214 90 / 0.55); }
 furibisha-drill .fd-sq.dest::after { content: ""; position: absolute; width: 26%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; background: rgb(34 23 11 / 0.42); }
 furibisha-drill .fd-sq.capture::after { width: 86%; background: none; box-shadow: inset 0 0 0 3px rgb(214 70 30 / 0.6); }
 furibisha-drill .fd-sq.hint, furibisha-drill .fd-hand-piece.hint { box-shadow: inset 0 0 0 3px rgb(40 110 60 / 0.75); }
+/* 自分で進めるときの、次に指す手（動かす駒と行き先） */
+furibisha-drill .fd-sq.expect, furibisha-drill .fd-hand-piece.expect { box-shadow: inset 0 0 0 3px rgb(30 90 200 / 0.8); background: rgb(80 150 255 / 0.22); }
 furibisha-drill .fd-star { position: absolute; border-radius: 50%; pointer-events: none; background: var(--fd-kuro); width: 6px; height: 6px; margin: -3px 0 0 -3px; }
 
 /* 駒: 黄楊の面に墨の字。玉が一番大きく、歩が一番小さい */
@@ -434,6 +482,7 @@ furibisha-drill .fd-note .now { color: var(--fd-ink); font-weight: 700; }
   furibisha-drill .fd-enemy { order: 0; padding: 10px 14px; gap: 4px; }
   furibisha-drill .fd-field { order: 1; }
   furibisha-drill .fd-msgwin { order: 2; padding: 12px 14px; }
+  furibisha-drill .fd-free { order: 3; padding: 12px 14px; }
   furibisha-drill .fd-player { order: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 14px; }
   furibisha-drill .fd-enemy-body, furibisha-drill .fd-enemy .fd-meta, furibisha-drill .fd-player .fd-meta { display: none; }
   furibisha-drill .fd-enemy-name { font-size: 1.2rem; }

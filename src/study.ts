@@ -50,6 +50,7 @@ export type StudyWords = {
   howto: string; altScore: string; better: string; lower: string; same: string;
   howtoTitle: string; startPos: string; plyMove: string; endOfLine: string; flow: string; result: string; tryBtn: string; trying: string; backToMain: string;
   trialKicker: string; trialNote: string; replyLabel: string; evalShort: string; oppBetter: string; youBetter: string; evenMark: string;
+  freeBtn: string;
 };
 
 export const STUDY_WORDS: Record<Lang, StudyWords> = {
@@ -78,6 +79,7 @@ export const STUDY_WORDS: Record<Lang, StudyWords> = {
     howtoTitle: "この画面の見方", startPos: "開始の局面", plyMove: "{n}手目", endOfLine: "ここでこの手順はおわり。", flow: "進み方", result: "結果", tryBtn: "盤で見る",
     trying: "試し中：{move} から（{n}／{total}手）", backToMain: "本線に戻る", trialKicker: "別の手を試している（エンジンの読み筋）", trialNote: "◀ ▶ で進め、「本線に戻る」で元の手順に戻る。評価値はこの読み筋の結果。",
     replyLabel: "→ こちらは", evalShort: "評価値", oppBetter: "相手が良い", youBetter: "自分が良い", evenMark: "互角",
+    freeBtn: "この局面から自分で指す",
   },
   en: {
     open: "Flow & notes", title: "{name} / {line}", practice: "Practise this line", back: "Back to list",
@@ -104,6 +106,7 @@ export const STUDY_WORDS: Record<Lang, StudyWords> = {
     howtoTitle: "How to read this screen", startPos: "Starting position", plyMove: "Move {n}", endOfLine: "This line ends here.", flow: "How it goes", result: "Result", tryBtn: "Show on board",
     trying: "Trying {move} ({n}/{total})", backToMain: "Back to main line", trialKicker: "Trying another move (engine line)", trialNote: "Step with ◀ ▶; \"Back to main line\" returns to the line. The evaluation is the result of this engine line.",
     replyLabel: "→ you reply", evalShort: "Evaluation", oppBetter: "they are better", youBetter: "you are better", evenMark: "even",
+    freeBtn: "Play on from here yourself",
   },
   zh: {
     open: "流程与解说", title: "{name} ／ {line}", practice: "练习这条手顺", back: "返回列表",
@@ -130,6 +133,7 @@ export const STUDY_WORDS: Record<Lang, StudyWords> = {
     howtoTitle: "这个画面的看法", startPos: "开始局面", plyMove: "第 {n} 手", endOfLine: "这条手顺到此结束。", flow: "进行", result: "结果", tryBtn: "在棋盘上看",
     trying: "试走中：从 {move} 开始（{n}／{total} 手）", backToMain: "回到主线", trialKicker: "正在试走别的着法（引擎读法）", trialNote: "用 ◀ ▶ 前进，点“回到主线”回到原来的手顺。评估值是这条读法的结果。",
     replyLabel: "→ 我方应", evalShort: "评估值", oppBetter: "对方好", youBetter: "自己好", evenMark: "均势",
+    freeBtn: "从这个局面自己走",
   },
 };
 
@@ -191,6 +195,8 @@ export function mountStudy(
     names: (set: OpeningSet) => Map<string, Text>;
     onPractice: (set: OpeningSet, line: Line) => void;
     onBack: () => void;
+    /** いまの局面から自分で自由に指す（kifu は初手からの手順、ply は何手指した局面か） */
+    onFree?: (set: OpeningSet, line: Line, kifu: string[], ply: number) => void;
     /** いまの局面をほかのアプリで開く（なければボタンを出さない） */
     open?: { label: string; fn: (kifu: string[], ply: number, title: string) => void };
   },
@@ -219,6 +225,7 @@ export function mountStudy(
           <button type="button" data-st="next" aria-label="${esc(w.next)}">▶</button>
           <button type="button" data-st="last" aria-label="${esc(w.last)}">⏭</button>
         </p>
+        ${o.onFree ? `<p class="fd-st-free"><button type="button" class="fd-primary" data-st="free">${esc(w.freeBtn)}</button></p>` : ""}
         <div class="fd-st-eval">
           <p class="fd-st-evaltext"></p>
           <div class="fd-st-bar"><span></span></div>
@@ -433,6 +440,12 @@ export function mountStudy(
       // 別の手を試している間は、その読み筋の局面を開く
       const kifu = trial ? [...moves.slice(0, trial.start), ...trial.moves] : moves;
       o.open?.fn(kifu, trial ? trial.start + trial.at : ply, $(".fd-title").textContent ?? "");
+    }
+    else if (a === "free") {
+      // 別の手を試している間は、その読み筋の局面から
+      const kifu = trial ? [...moves.slice(0, trial.start), ...trial.moves] : moves;
+      const at = trial ? trial.start + trial.at : ply;
+      o.onFree?.(set, line, kifu.slice(0, at), at);
     }
     else if (a === "untry") {
       trial = null;

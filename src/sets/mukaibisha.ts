@@ -15,6 +15,26 @@ import type { Line, OpeningSet, Text } from "./types";
 
 const t = (ja: string, en: string, zh: string): Text => ({ ja, en, zh });
 
+
+/** 向かい飛車を選ぶための手の理由（TIPS の先頭に出す） */
+const TIPS: Record<string, Text> = {
+  "3334": t(
+    "角道を開けて、相手の出方を見る。相手が振り飛車に来たら、次の △4四歩 で角道を止めて向かい飛車にする。",
+    "Open the bishop's diagonal and see what the opponent does. If they go for Ranging Rook, block the diagonal with △P4-4 next and set up the Opposing Rook.",
+    "打开角道，看对方怎么走。对方下振飞车的话，下一手用 △4四步 封住角道，摆成向飞车。",
+  ),
+  "4344": t(
+    "角道を止めて角交換を避ける。相振りで角を換えると、お互いの囲いに角を打ち込むすき間が多いので、組み上げてから戦うほうがわかりやすい。",
+    "Block the diagonal to avoid a bishop trade. In Ranging Rook mirror games, a trade leaves many gaps for bishop drops in both castles, so it is simpler to finish your setup before fighting.",
+    "封住角道，避免兑角。相振飞车里兑角后，双方的围王都有很多被打角的空当，先组好阵再开战比较好懂。",
+  ),
+  "8222": t(
+    "飛車を2筋に振って向かい飛車にする。相振りでは相手の玉は右側（2八・3八のほう）に来るので、2筋の飛車は相手の囲いをまっすぐ狙える。",
+    "Swing the rook to the 2nd file for the Opposing Rook. In Ranging Rook mirror games the opponent's king goes to their right side (around 2-8 and 3-8), so a rook on the 2nd file aims straight at their castle.",
+    "把飞车移到 2 路摆成向飞车。相振飞车里对方的王会围在右边（2八・3八附近），2 路的飞车可以直接瞄准对方的围王。",
+  ),
+};
+
 const lines: Line[] = [
   {
     id: "ishida-74fu",
@@ -125,5 +145,6 @@ export const mukaibisha: OpeningSet = {
   lines,
   // 向かい飛車を選ぶための手（△3四歩・△4四歩・△2二飛）
   strategy: ["3334", "4344", "8222"],
+  tips: TIPS,
   study: () => import("./mukaibisha-study").then((m) => m.default),
 };

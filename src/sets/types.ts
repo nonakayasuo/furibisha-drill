@@ -40,6 +40,8 @@ export type OpeningSet = {
   lines: Line[];
   /** 作戦の手（その戦法を選ぶための手。評価値が少し下がっても指す）。「流れと解説」で、最善との差に注を付ける */
   strategy?: string[];
+  /** 振り飛車側の手（短い形）→ その手を指す理由。振り飛車側が序盤（20 手まで）に指したときに、TIPS の先頭に出す（手順から外れていてもよい） */
+  tips?: Record<string, Text>;
   /** 「流れと解説」のデータ（scripts/study.ts が作る）。大きいので、使うときに読み込む */
   study?: () => Promise<Study>;
 };

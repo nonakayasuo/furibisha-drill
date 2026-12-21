@@ -23,6 +23,46 @@ const G48 = [...GOKIGEN, "3948", "5455", "5968", "2233"];
 // 居飛車が ▲7八玉 と囲う: ▲7八玉 △6二玉
 const G78 = [...G48, "6878", "5162"];
 
+
+/** 中飛車を選ぶための手の理由（TIPS の先頭に出す）。相中飛車のセットでも使う */
+export const NAKABISHA_TIPS: Record<string, Text> = {
+  "5756": t(
+    "中飛車の目印になる手。5筋の歩を伸ばして、飛車を5筋に振る準備をする。エンジンは別の手を少しだけ好むが、この戦法を選ぶための手なので指す。",
+    "The signature move of the Central Rook: push the 5th-file pawn to prepare swinging the rook to the 5th file. The engine slightly prefers other moves, but this is the move that chooses the opening.",
+    "中飞车的标志性着法。挺起 5 路的步，为把飞车移到 5 路做准备。引擎稍微更喜欢别的着法，但这是选择这个战法的着法。",
+  ),
+  "2858": t(
+    "飛車を5筋に振る。5筋の歩の後ろに飛車を置き、▲5五歩〜▲5四歩 と5筋から攻める形を作る。",
+    "Swing the rook to the 5th file. With the rook behind the 5th-file pawn, you can attack down the centre with ▲P5-5 and ▲P5-4 later.",
+    "把飞车移到 5 路。飞车放在 5 路步的后面，形成以后用 ▲5五步〜▲5四步 从 5 路进攻的阵形。",
+  ),
+  "5655": t(
+    "5筋の位を取る。5五の歩は相手の銀が5筋に出てくるのを押さえ、のちに ▲5四歩 と突いて5筋の歩を交換する足場になる。",
+    "Take space on the 5th file. The pawn on 5-5 keeps the opponent's silver from coming to the centre and is the base for the later ▲P5-4 exchange.",
+    "占 5 路的位。5五的步压制对方的银走到 5 路，也是以后用 ▲5四步 换 5 路步的据点。",
+  ),
+  "3334": t(
+    "角道を開ける。ゴキゲン中飛車は角道を開けたまま中飛車に組むのが特徴で、角を攻めにも受けにも使えるようにしておく。",
+    "Open the bishop's diagonal. The Gokigen Central Rook keeps the diagonal open while setting up, so the bishop can be used for both attack and defence.",
+    "打开角道。ゴキゲン中飞车的特点是开着角道摆中飞车，让角在进攻和防守时都能用上。",
+  ),
+  "5354": t(
+    "5筋の歩を伸ばし、飛車を5筋に振る準備をする。中飛車を選ぶための手。",
+    "Push the 5th-file pawn to prepare swinging the rook to the centre. This is the move that chooses the Central Rook.",
+    "挺起 5 路的步，为把飞车移到 5 路做准备。这是选择中飞车的着法。",
+  ),
+  "8252": t(
+    "飛車を5筋に振る。このあと △5五歩 と5筋の位を取りにいき、5筋から攻める形を作る。",
+    "Swing the rook to the 5th file. Next, take central space with △P5-5 and build an attack down the centre.",
+    "把飞车移到 5 路。接下来用 △5五步 去占 5 路的位，形成从 5 路进攻的阵形。",
+  ),
+  "4344": t(
+    "角道を止める。角交換の筋を消して、玉をしっかり囲ってから戦う形にする。",
+    "Block the bishop's diagonal. This removes the bishop-trade lines, so you can castle firmly before the fight starts.",
+    "封住角道。消除兑角的变化，先把王围好再开战。",
+  ),
+};
+
 const lines: Line[] = [
   // ---------- 後手番 ----------
   {
@@ -382,9 +422,9 @@ export const nakabisha: OpeningSet = {
   name: t("中飛車", "Central Rook", "中飞车"),
   place: t("中飛車の国", "Land of Central Rook", "中飞车之国"),
   note: t(
-    "初手から、相手の出方ごとに「こう来たら、中飛車はこう指す」を木の形でたどる。太字が中飛車の手。枝の先の「練習」で、初手からその手順を盤の上で指して覚える（相手の手は自動で進む）。手は やねうら王＋水匠5 で確かめた（中飛車を選ぶための作戦の手は除く）。評価がほぼ同じ手が複数あるところは、どれでも正解にしている。",
-    "From the first move, a tree of \"if the opponent plays this, the Central Rook plays that\". Bold moves are the Central Rook's. Press \"Practise\" at the end of a branch to play that line from move 1 on the board (the opponent's moves are played for you). Moves were checked with YaneuraOu + Suisho 5 (except the moves that choose the Central Rook itself); where several moves are about equal, any of them counts.",
-    "从第一手开始，按对方的走法分支，用树的形式整理“对方这样走，中飞车就这样应”。粗体是中飞车一方的着法。点分支末端的“练习”，就从第一手开始在棋盘上走这条手顺来记（对方的着法自动走）。着法都用 YaneuraOu＋水匠5 确认过（选择中飞车本身的作战着法除外）。评估值几乎相同的着法有好几步时，走哪一步都算对。",
+    "初手から、相手の出方ごとに「こう来たら、中飛車はこう指す」を木の形でたどる。太字が中飛車の手。枝の先の「練習」で、初手からその手順を盤の上で指して覚える（相手の手は自動で進む。「相手の手：自分で指す」にすると自分で動かせる）。手は やねうら王＋水匠5 で確かめた（中飛車を選ぶための作戦の手は除く）。評価がほぼ同じ手が複数あるところは、どれでも正解にしている。",
+    "From the first move, a tree of \"if the opponent plays this, the Central Rook plays that\". Bold moves are the Central Rook's. Press \"Practise\" at the end of a branch to play that line from move 1 on the board (the opponent's moves are played for you; switch to \"Opponent: I move\" to move them yourself). Moves were checked with YaneuraOu + Suisho 5 (except the moves that choose the Central Rook itself); where several moves are about equal, any of them counts.",
+    "从第一手开始，按对方的走法分支，用树的形式整理“对方这样走，中飞车就这样应”。粗体是中飞车一方的着法。点分支末端的“练习”，就从第一手开始在棋盘上走这条手顺来记（对方的着法自动走；切换到“对方的着法：自己走”就能自己动）。着法都用 YaneuraOu＋水匠5 确认过（选择中飞车本身的作战着法除外）。评估值几乎相同的着法有好几步时，走哪一步都算对。",
   ),
   roots: {
     0: t("先手番（初手 ▲5六歩）", "Moving first (▲5-6 pawn on move 1)", "先手（首手 ▲5六步）"),
@@ -394,5 +434,6 @@ export const nakabisha: OpeningSet = {
   lines,
   // 中飛車を選ぶための手（▲5六歩・▲5八飛・▲5五歩・△3四歩・△5四歩・△5二飛・△4四歩）
   strategy: ["5756", "2858", "5655", "3334", "5354", "8252", "4344"],
+  tips: NAKABISHA_TIPS,
   study: () => import("./nakabisha-study").then((m) => m.default),
 };

@@ -11,12 +11,15 @@
 // - sets: 定跡セット（既定は入っているセット全部。src/sets）
 // - openPosition: いまの局面をほかのアプリ（ShogiHome など）で開く関数。あれば盤の下に「ほかのアプリで開く」が出る
 //   （文言は open-label 属性で変えられる）。初手からの手順・手数・見出しと、手順の CSA を渡す
-import { fileOf, kindOf, legalMoves, makeMove, NAMES, notation, ownerOf, rankOf, type Move, type Position, type Side } from "./shogi";
+// - evaluate: 局面をエンジンで読む関数（src/analysis.ts の Evaluate）。あれば「自由に指す」で、解説のデータにない局面も評価値を出す
+import { clonePosition, fileOf, kindOf, legalMoves, makeMove, NAMES, notation, ownerOf, rankOf, type Move, type Position, type Side } from "./shogi";
 import { bestMoves, buildDecks, gameDeck, isMine, lossAt, patternGame, replay, sameMove, toMove, BAD_LOSS, type Deck, type DrillGame, type Learner } from "./drill";
-import { decodeKifu, kifuId, KifuError, parseKifu } from "./kifu-parse";
+import { compact, decodeKifu, kifuId, KifuError, parseKifu } from "./kifu-parse";
 import { EMPTY_STATE, localDate, schedule, status, type CardState, type ReviewState, type SessionResult } from "./srs";
 import { buildTree, checkLines, namesByPath, treeHtml, treeOrder } from "./tree";
-import { keyPlies, mountStudy } from "./study";
+import { evalWord, keyPlies, mountStudy, STUDY_WORDS } from "./study";
+import { forSide, FREE_WORDS, fromStudies, reportMove, signedScore, TIP_WORDS, tipLines, verdictOf, type EvalInfo, type Evaluate } from "./analysis";
+import { posKey } from "./study-data";
 import type { Study } from "./study-data";
 import { builtinSets, type Lang, type Line, type OpeningSet, type Text } from "./sets";
 import { fill, WORDS, type Words } from "./i18n";
@@ -29,6 +32,7 @@ export type Samples = { title: string; note?: string; games: SampleGame[] };
 /** ほかのアプリで開く局面。kifu は初手からの手順（短い形）、ply は何手指した局面か、csa は kifu を CSA にしたもの */
 export type OpenRequest = { kifu: string[]; ply: number; title: string; csa: string };
 export type OpenPosition = (p: OpenRequest) => void;
+export type { Evaluate } from "./analysis";
 
 /** 読み込んだ棋譜。名前と日付は一覧の見出しに使う（このブラウザの中だけ） */
 type UserGame = DrillGame & { sente?: string; gote?: string; date?: string; source?: string; added: string };
@@ -42,6 +46,8 @@ const MAX_FILE = 2_000_000;
 const KAN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
 const OPP_DELAY = 450;
 const SKIP_DELAY = 1600;
+/** 手書きの TIPS（作戦の手の説明）を出すのは、この手数まで */
+const OPENING_PLIES = 20;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -69,6 +75,7 @@ export class FuribishaDrill extends HTMLElement {
   samples: Samples | null = null;
   sets: OpeningSet[] = builtinSets;
   openPosition: OpenPosition | null = null;
+  evaluate: Evaluate | null = null;
   #started = false;
   #stop: () => void = () => {};
 
@@ -80,7 +87,7 @@ export class FuribishaDrill extends HTMLElement {
       if (json) this.samples = JSON.parse(json) as Samples;
     }
     injectStyle();
-    this.#stop = start(this, this.samples, this.sets, this.openPosition);
+    this.#stop = start(this, this.samples, this.sets, this.openPosition, this.evaluate);
   }
 
   disconnectedCallback() {
@@ -89,7 +96,7 @@ export class FuribishaDrill extends HTMLElement {
 }
 
 /** 要素の中身を作って動かす。止める関数を返す */
-function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], openPosition: OpenPosition | null): () => void {
+function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], openPosition: OpenPosition | null, evaluate: Evaluate | null): () => void {
   const pick = (v: string | null | undefined) => (v === "en" || v === "zh" || v === "ja" ? v : null);
   const lang: Lang = pick(root.getAttribute("lang")) ?? pick(document.documentElement.lang?.slice(0, 2)) ?? "ja";
   const t: Words = WORDS[lang];
@@ -97,6 +104,10 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   const KEY = `${prefix}:v1`;
   const GAMES_KEY = `${prefix}:games:v1`;
   const NAME_KEY = `${prefix}:name`;
+  const OPP_KEY = `${prefix}:opp`;
+  const fw = FREE_WORDS[lang];
+  const sw = STUDY_WORDS[lang];
+  const tw = TIP_WORDS[lang];
   const tx = (x: Text) => x[lang];
   const openLabel = root.getAttribute("open-label") || t.openExt;
   const openAt = (kifu: string[], ply: number, title: string) => openPosition?.({ kifu, ply, title, csa: toCsa(kifu, { title }) });
@@ -297,7 +308,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
         </div>
         <div class="fd-home-side">
           <div class="fd-win fd-today">
-            <h2 class="fd-px">${esc(g.today)}</h2>
+            <h2 class="fd-px fd-today-head">${esc(g.today)}</h2>
             <ol class="fd-today-list"></ol>
             <p class="fd-start"><button type="button" class="fd-primary fd-go fd-px" data-action="start">${esc(g.go)}</button> <span class="fd-msg" aria-live="polite"></span></p>
           </div>
@@ -369,6 +380,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
           <div class="fd-gauge hp"><span></span></div>
           <p class="fd-meta">${esc(g.enemyNote)}</p>
         </div>
+        <div class="fd-win fd-free" hidden></div>
         <div class="fd-field">
           <div class="fd-hand" data-who="top"><span class="fd-hand-label"></span><span class="fd-hand-pieces"></span></div>
           <div class="fd-ban">
@@ -397,12 +409,20 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
           </div>
           <p class="fd-note" aria-live="polite"></p>
           <p class="fd-why" hidden></p>
+          <div class="fd-tip" aria-live="polite" hidden></div>
         </div>
         <div class="fd-actions fd-commands">
           <button type="button" class="fd-px" data-action="hint">${esc(t.hint)}</button>
           <button type="button" class="fd-px fd-primary" data-action="answer">${esc(t.answer)}</button>
           <button type="button" class="fd-px" data-action="again" hidden>${esc(g.again)}</button>
           <button type="button" class="fd-px fd-primary" data-action="next" hidden>${esc(g.next)}</button>
+          <button type="button" class="fd-px fd-primary" data-action="advance" hidden>${esc(fw.advance)}</button>
+          <button type="button" class="fd-px" data-action="f-back" hidden>${esc(fw.back1)}</button>
+          <button type="button" class="fd-px" data-action="f-fwd" hidden>${esc(fw.fwd1)}</button>
+          <button type="button" class="fd-px" data-action="f-base" hidden>${esc(fw.toBase)}</button>
+          <button type="button" class="fd-px" data-action="free">${esc(fw.freeBtn)}</button>
+          <button type="button" class="fd-px" data-action="opp-mode" title="${esc(fw.oppToggle)}"></button>
+          <button type="button" class="fd-px" data-action="f-exit" hidden></button>
           ${openPosition ? `<button type="button" class="fd-px" data-action="open-ext">${esc(openLabel)}</button>` : ""}
           <button type="button" class="fd-px" data-action="list">${esc(g.flee)}</button>
         </div>
@@ -462,12 +482,20 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
     q(".fd-region-head").textContent = fill(g.questsOf, { place: r.name });
     regionWin.querySelectorAll<HTMLElement>(".fd-region").forEach((x) => (x.hidden = x.dataset.region !== id));
     root.querySelectorAll<HTMLButtonElement>(".fd-place").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.place === id)));
+    msgEl.textContent = "";
+    renderToday(localDate());
   };
 
-  /** 今日のクエスト: 復習の日が来たもの → 未踏（次に出る順） */
+  /** 土地のクエスト（並びは一覧と同じ） */
+  const regionDecks = (r: Region): Deck[] =>
+    r.kind === "set" ? patterns.filter((x) => x.set === r.set).map((x) => x.deck) : r.kind === "kifu" ? userDecks : sampleDecks;
+  const currentRegion = () => regions.find((x) => x.id === region) ?? regions[0]!;
+
+  /** 今日のクエスト: 地図で選んでいる土地の、復習の日が来たもの → 未踏（次に出る順） */
   const todayQuests = (today: string) => {
-    const due = allDecks().filter((d) => status(state.cards[d.id], today) === "due");
-    const fresh = [...userDecks, ...patternDecks, ...sampleDecks].filter((d) => status(state.cards[d.id], today) === "new");
+    const list = regionDecks(currentRegion());
+    const due = list.filter((d) => status(state.cards[d.id], today) === "due");
+    const fresh = list.filter((d) => status(state.cards[d.id], today) === "new");
     return [...due, ...fresh].slice(0, 5);
   };
 
@@ -485,10 +513,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
     q(".fd-c-new").textContent = String(counts.new);
   };
 
-  const renderList = () => {
-    const today = localDate();
-    renderHero(today);
-    // 今日のクエスト
+  const renderToday = (today: string) => {
+    q(".fd-today-head").textContent = fill(g.todayOf, { place: currentRegion().name });
     const todayList = todayQuests(today);
     q(".fd-today-list").replaceChildren(
       ...(todayList.length
@@ -504,6 +530,12 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
           })
         : [el("li", "fd-meta", g.todayDone)]),
     );
+  };
+
+  const renderList = () => {
+    const today = localDate();
+    renderHero(today);
+    renderToday(today);
     // 地図の進み具合
     for (const r of regions) {
       const prog = root.querySelector<HTMLElement>(`.fd-place[data-place="${CSS.escape(r.id)}"] .fd-place-progress`)!;
@@ -587,13 +619,11 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
       after,
     );
   /** 解いた直後は、同じ一覧（定跡セット・読み込んだ棋譜・対局・悪手の問題）の次の問題へ進む。
-   *  「冒険に出る」からは 今日の復習 → 読み込んだ棋譜の未着手 → （読み込んだ棋譜がなければ）定跡セット・サンプルの未着手 */
+   *  「冒険に出る」からは、地図で選んでいる土地の 今日の復習 → 未着手 */
   const nextDeck = (after?: Deck) => {
     if (after?.kind === "pattern") return nextPattern(patternOf.get(after.id)!.set, after);
     if (after) return nextIn(userDecks.some((d) => d.id === after.id) ? userDecks : sampleDecks.filter((d) => d.kind === after.kind), after);
-    const today = localDate();
-    const find = (list: Deck[], s: string) => list.find((d) => status(state.cards[d.id], today) === s);
-    return find(allDecks(), "due") ?? find(userDecks, "new") ?? (userDecks.length ? null : find(patternDecks, "new") ?? find(sampleDecks, "new")) ?? null;
+    return todayQuests(localDate())[0] ?? null;
   };
 
   // ---------- 読み込み ----------
@@ -691,6 +721,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   const whyEl = q(".fd-why");
   const promo = q(".fd-promo");
   const sprite = q(".fd-sprite");
+  const tipEl = q(".fd-tip");
+  const freeEl = q(".fd-free");
   const handRow = (who: "top" | "bottom") => ({
     label: q(`[data-who="${who}"] .fd-hand-label`),
     pieces: q(`[data-who="${who}"] .fd-hand-pieces`),
@@ -741,11 +773,97 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   let combo = 0;
   let boardTitle = "";
   let log: string[] = [];
+  /** 実際に盤に指した手（初手から）。別解で答えたときも、指した手で残す */
+  let played: string[] = [];
+  /** 相手の手（と覚えなくてよい手）を自動で進めるか。false なら盤に印を出し、自分で動かすか「進める」を押す */
+  let oppAuto = read<string>(OPP_KEY, "auto") !== "manual";
+  /** 自分で進めるときの、次に指す手 */
+  let waiting: Move | null = null;
+  /** 直前に間違えた手（「自由に指す」で、その手のまま先を試せる） */
+  let lastMiss: Move | null = null;
+
+  // 自由に指す（検討）の状態
+  type Ctx = { set: OpeningSet; line: Line };
+  type Saved = { pos: Position; ply: number; lastTo: number; legal: Move[]; log: string[]; status: string };
+  type Free = { from: "battle" | "study"; kifu: string[]; at: number; base: number; me: Side; ctx?: Ctx; positions: Position[]; moves: Move[]; saved?: Saved };
+  let free: Free | null = null;
+  let replyTimer = 0;
+  /** エンジンが相手の手を考えている間は、盤を動かせない */
+  let replying = false;
+  /** TIPS を出している手: kifu を i 手指した局面で kifu[i] を指した */
+  let tipTarget: { kifu: string[]; positions: Position[]; i: number; ctx?: Ctx } | null = null;
 
   /** 会話のウィンドウに 1 行足す（直近 3 行だけ出す） */
+  const showLog = () => noteEl.replaceChildren(...log.map((x, i) => el("span", i === log.length - 1 ? "now" : "", x)));
   const say = (s: string) => {
     log = [...log, s].slice(-3);
-    noteEl.replaceChildren(...log.map((x, i) => el("span", i === log.length - 1 ? "now" : "", x)));
+    showLog();
+  };
+
+  // ---------- 評価値（解説のデータ → エンジン） ----------
+  type Info = EvalInfo | null | "wait" | "err";
+  const infoCache = new Map<string, Info>();
+  let engineQ: Promise<unknown> = Promise.resolve();
+  /** 局面 positions[i]（kifu を i 手指した局面）の候補手。データになくエンジンがあれば読ませ、読めたら onInfo を呼ぶ */
+  const infoAt = (kifu: string[], positions: Position[], i: number): Info => {
+    const key = posKey(positions[i]!);
+    const c = infoCache.get(key);
+    if (c !== undefined) return c;
+    const d = fromStudies([...studies.values()], positions, kifu, i);
+    if (d) return (infoCache.set(key, d), d);
+    if (!evaluate) {
+      if (studyLoaded) infoCache.set(key, null);
+      return null;
+    }
+    infoCache.set(key, "wait");
+    const k = kifu.slice(0, i);
+    engineQ = engineQ
+      .then(() => evaluate(k))
+      .then(
+        (r) => void infoCache.set(key, r?.candidates.length ? { cands: r.candidates, source: "engine", engine: r.engine } : null),
+        () => void infoCache.set(key, "err"),
+      )
+      .then(() => onInfo());
+    return "wait";
+  };
+  /** エンジンを呼ばずに、わかっている候補手だけ */
+  const peekInfo = (kifu: string[], positions: Position[], i: number): EvalInfo | null => {
+    const c = infoCache.get(posKey(positions[i]!));
+    if (c && typeof c === "object") return c;
+    return fromStudies([...studies.values()], positions, kifu, i);
+  };
+  const ready = (x: Info): EvalInfo | null => (x && typeof x === "object" ? x : null);
+
+  /** kifu を i 手指した局面で kifu[i] を指した理由 */
+  const tipFor = (kifu: string[], positions: Position[], i: number, info: EvalInfo | null, after: EvalInfo | null, ctx?: Ctx) => {
+    const before = positions[i]!, move = kifu[i]!;
+    // 手書きの説明と作戦の手は、振り飛車側の序盤の手にだけ当てはめる（手順から外れていてもよい）
+    const on = !!ctx && before.side === ctx.line.side && i < OPENING_PLIES;
+    return tipLines({ before, move, info, after, hand: on ? ctx!.set.tips?.[move]?.[lang] : undefined, strategy: on && !!ctx!.set.strategy?.includes(move) }, sw, tw);
+  };
+  const tipHtml = (kifu: string[], positions: Position[], i: number, info: Info, after: Info, ctx?: Ctx) => {
+    const before = positions[i]!;
+    const head = fill(tw.head, { move: notation(before.side, toMove(before, kifu[i]!), -1) });
+    const lines = info === "wait" ? [fw.evalWait] : tipFor(kifu, positions, i, ready(info), ready(after), ctx);
+    // 理由が出せないときは、戦闘の画面では TIPS を出さない
+    if (lines.length === 1 && lines[0] === tw.none) return "";
+    return `<p class="fd-tip-head">${esc(head)}</p><ul>${lines.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  };
+  const refreshTip = () => {
+    const tt = tipTarget;
+    const html = !free && tt ? tipHtml(tt.kifu, tt.positions, tt.i, infoAt(tt.kifu, tt.positions, tt.i), infoAt(tt.kifu, tt.positions, tt.i + 1), tt.ctx) : "";
+    tipEl.innerHTML = html;
+    tipEl.hidden = !html;
+  };
+  const deckCtx = (): Ctx | undefined => {
+    const p = deck?.kind === "pattern" ? patternOf.get(deck.id) : undefined;
+    return p ? { set: p.set, line: p.line } : undefined;
+  };
+  /** 戦闘で自分の手を指すときに、その手の TIPS を出す */
+  const tipBattle = (m: Move) => {
+    const kifu = [...played, compact(m)];
+    tipTarget = { kifu, positions: replay(kifu).positions, i: played.length, ctx: deckCtx() };
+    refreshTip();
   };
 
   const koma = (code: number) => {
@@ -790,10 +908,15 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
     sprite.classList.toggle("down", finished);
   };
 
+  /** 盤の駒を動かせるか */
+  const canMove = () => (free ? !replying : isQuiz() || !!waiting);
+
   const render = () => {
     const dests = new Set(targets().map((m) => m.to));
-    const hint = hintLevel ? answers()[0] : null;
-    const quiz = isQuiz();
+    const hint = !free && hintLevel ? answers()[0] : null;
+    const quiz = !free && isQuiz();
+    const movable = canMove();
+    const expect = free ? null : waiting;
     cells.forEach((cell, sq) => {
       const code = pos.board[sq]!;
       cell.replaceChildren(...(code ? [koma(code)] : []));
@@ -802,6 +925,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
       cell.classList.toggle("dest", dests.has(sq));
       cell.classList.toggle("capture", dests.has(sq) && !!code);
       cell.classList.toggle("hint", !!hint && (hint.from === sq || (hintLevel > 1 && hint.to === sq)));
+      cell.classList.toggle("expect", !!expect && (expect.from === sq || expect.to === sq));
       const who = code ? `${glyph(code)}（${ownerOf(code) ? t.gote : t.sente}）` : "";
       cell.setAttribute("aria-label", `${fileOf(sq)}${KAN[rankOf(sq)]} ${who}`.trim());
     });
@@ -812,7 +936,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
         const n = pos.hands[side][kind]!;
         if (!n) continue;
         // 手番の側の持ち駒だけ押せる
-        const b = document.createElement(quiz && side === pos.side ? "button" : "span");
+        const b = document.createElement(movable && side === pos.side ? "button" : "span");
         b.className = "fd-hand-piece";
         b.append(koma(kind | (side ? 16 : 0)));
         if (n > 1) b.append(Object.assign(document.createElement("small"), { textContent: n }));
@@ -821,6 +945,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
           b.setAttribute("aria-label", `${NAMES[kind]} ×${n}`);
           b.classList.toggle("sel", selected === -1 - kind);
           b.classList.toggle("hint", !!hint && hint.from < 0 && hint.piece === kind);
+          b.classList.toggle("expect", !!expect && expect.from < 0 && expect.piece === kind);
           b.addEventListener("click", () => onHand(kind));
         }
         items.push(b);
@@ -829,16 +954,30 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
     }
     promo.hidden = !pending;
     btn("hint").hidden = btn("answer").hidden = !quiz;
-    btn("next").hidden = btn("again").hidden = !finished;
+    btn("next").hidden = btn("again").hidden = !finished || !!free;
+    btn("advance").hidden = !expect;
+    btn("list").hidden = btn("free").hidden = !!free;
     btn("list").textContent = finished ? g.backToMap : g.flee;
-    root.classList.toggle("busy", !quiz && !finished);
-    renderBattle();
+    btn("opp-mode").textContent = oppAuto ? fw.oppAuto : fw.oppSelf;
+    btn("opp-mode").setAttribute("aria-pressed", String(!oppAuto));
+    for (const a of ["f-back", "f-fwd", "f-base", "f-exit"]) btn(a).hidden = !free;
+    if (free) {
+      btn("f-back").disabled = free.at <= 0;
+      btn("f-fwd").disabled = free.at >= free.kifu.length;
+      btn("f-base").disabled = free.at === free.base;
+      btn("f-exit").textContent = free.from === "study" ? fw.exitStudy : fw.exitBattle;
+    }
+    root.classList.toggle("busy", free ? replying : !quiz && !finished && !waiting);
+    if (free) renderFree();
+    else renderBattle();
+    tipEl.hidden = !!free || !tipEl.innerHTML;
   };
 
   const label = (p: Position, m: Move) => notation(p.side, m, -1);
 
   /** 棋譜の手（または正解手）を盤に指す */
   const advance = (m: Move) => {
+    played.push(compact(m));
     makeMove(pos, m);
     lastTo = m.to;
     ply++;
@@ -846,13 +985,31 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
     pending = null;
     hintLevel = 0;
     missedThis = false;
+    lastMiss = null;
     legal = legalMoves(pos);
     step();
+  };
+
+  /** 自動で進める手（相手の手・覚えなくてよい手）の、会話の窓の文 */
+  const scriptedSay = (m: Move) => {
+    const lab = label(pos, m);
+    if (!isMine(game, ply + 1)) {
+      // 定跡セットでは、名前の付いた相手の手（超急戦・穴熊など）も出す
+      const p = deck.kind === "pattern" ? patternOf.get(deck.id) : undefined;
+      const name = p ? moveNames.get(p.set.id)!.get(game.kifu.slice(0, ply + 1).join(",")) : undefined;
+      say(name ? fill(g.oppMovedNamed, { enemy, move: lab, name: tx(name) }) : fill(g.oppMoved, { enemy, move: lab }));
+    } else if (deck.kind === "pattern") say(fill(t.flow, { label: lab })); // 定跡セットの伸ばした手で、要所でない手は覚えなくてよい
+    else say(fill(t.skip, { label: lab, loss: lossAt(game, ply + 1) ?? 0, best: game.best?.[ply] ?? "" })); // 評価値を大きく落とした手は覚えなくてよい
+  };
+  const playScripted = (m: Move) => {
+    if (isMine(game, ply + 1)) tipBattle(m);
+    advance(m);
   };
 
   /** 次の出題まで、相手の手と覚えなくてよい手を自動で進める */
   const step = () => {
     clearTimeout(timer);
+    waiting = null;
     if (ply >= deck.end) return finish();
     if (isQuiz()) {
       statusEl.textContent = deck.kind === "mistake" ? t.findBest : g.yourMove;
@@ -860,30 +1017,40 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
       return;
     }
     const m = replayOf(game.id).moves[ply]!;
-    if (isMine(game, ply + 1) && deck.kind === "pattern") {
-      // 定跡セットの伸ばした手で、要所でない手は覚えなくてよい
-      say(fill(t.flow, { label: label(pos, m) }));
+    const mine = isMine(game, ply + 1);
+    if (!oppAuto) {
+      // 自分で進める: 次の手を盤に印で出し、その駒を動かすか「進める」を押すまで待つ
+      waiting = m;
+      statusEl.textContent = mine ? fill(fw.waitMine, { move: label(pos, m) }) : fill(fw.waitOpp, { enemy, move: label(pos, m) });
+      render();
+      return;
+    }
+    if (mine) {
+      scriptedSay(m);
       statusEl.textContent = "";
       render();
-      timer = window.setTimeout(() => advance(m), OPP_DELAY * 2);
-    } else if (isMine(game, ply + 1)) {
-      // 評価値を大きく落とした手は覚えなくてよい。最善手を見せて棋譜の手で進める
-      say(fill(t.skip, { label: label(pos, m), loss: lossAt(game, ply + 1) ?? 0, best: game.best?.[ply] ?? "" }));
-      statusEl.textContent = "";
-      render();
-      timer = window.setTimeout(() => advance(m), SKIP_DELAY);
+      timer = window.setTimeout(() => playScripted(m), deck.kind === "pattern" ? OPP_DELAY * 2 : SKIP_DELAY);
     } else {
       statusEl.textContent = fill(g.oppTurn, { enemy });
       render();
       timer = window.setTimeout(() => {
-        const lab = label(pos, m);
-        // 定跡セットでは、名前の付いた相手の手（超急戦・穴熊など）も出す
-        const p = deck.kind === "pattern" ? patternOf.get(deck.id) : undefined;
-        const name = p ? moveNames.get(p.set.id)!.get(game.kifu.slice(0, ply + 1).join(",")) : undefined;
-        say(name ? fill(g.oppMovedNamed, { enemy, move: lab, name: tx(name) }) : fill(g.oppMoved, { enemy, move: lab }));
-        advance(m);
+        scriptedSay(m);
+        playScripted(m);
       }, OPP_DELAY);
     }
+  };
+
+  /** 自分で進めるときに盤で指した手。手順の手なら進め、違う手なら、そこから自由に指す */
+  const playWaiting = (m: Move) => {
+    const w = waiting!;
+    if (sameMove(m, w)) {
+      scriptedSay(w);
+      playScripted(w);
+      return;
+    }
+    const expected = label(pos, w);
+    freeFromBattle(m);
+    say(fill(fw.deviate, { move: expected }));
   };
 
   const shake = () => {
@@ -900,7 +1067,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
       combo = 0;
       selected = null;
       pending = null;
-      say(playerHp > 0 ? g.miss : g.missEmpty);
+      lastMiss = m;
+      say(`${playerHp > 0 ? g.miss : g.missEmpty} ${fw.missFree}`);
       playerHp = Math.max(0, playerHp - 1);
       root.classList.remove("ouch");
       void root.offsetWidth;
@@ -922,6 +1090,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
       say(fill(t.played, { label: label(pos, real), loss: deck.loss!, best: label(pos, m) }));
     }
     shake();
+    tipBattle(m);
     advance(m);
   };
 
@@ -947,12 +1116,18 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
     // 定跡セットは、伸ばした手を読み込んでから始める
     if (d.kind === "pattern" && !studyLoaded) return void studyReady.then(() => begin(d));
     clearTimeout(timer);
+    leaveFree();
     msgEl.textContent = "";
     deck = d;
     game = games.get(d.game)!;
     view = d.me === 1 ? 1 : 0;
     const { positions, moves } = replayOf(d.game);
     ply = d.start;
+    played = game.kifu.slice(0, d.start);
+    waiting = null;
+    lastMiss = null;
+    tipTarget = null;
+    refreshTip();
     const p = positions[ply]!;
     pos = { board: [...p.board], hands: [[...p.hands[0]], [...p.hands[1]]], side: p.side };
     lastTo = ply > 0 ? moves[ply - 1]!.to : -1;
@@ -981,23 +1156,215 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
     whyEl.hidden = true;
     say(fill(g.appear, { enemy }));
 
-    // 覚える側を手前（下）に置く。後手なら盤を 180 度回す
-    const flip = view === 1;
+    orient(view);
+    showBoard();
+    step();
+  };
+
+  /** 盤の向き: 覚える側を手前（下）に置く。後手なら盤を 180 度回す */
+  const orient = (v: Side) => {
+    const flip = v === 1;
     filesEl.innerHTML = (flip ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [9, 8, 7, 6, 5, 4, 3, 2, 1]).map((f) => `<span>${f}</span>`).join("");
     ranksEl.innerHTML = (flip ? [9, 8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8, 9]).map((r) => `<span>${KAN[r]}</span>`).join("");
     grid.replaceChildren(...(flip ? [...cells].reverse() : cells), ...stars);
-
+  };
+  const showBoard = () => {
     listEl.hidden = true;
     studyEl.hidden = true;
     root.classList.remove("studying");
     root.classList.add("battling");
     boardEl.hidden = false;
     root.scrollIntoView({ block: "start" });
-    step();
+    boardEl.focus({ preventScroll: true });
+  };
+
+  // ---------- 自由に指す（検討） ----------
+  const setFreeKifu = (kifu: string[]) => {
+    const r = replay(kifu);
+    free!.kifu = kifu;
+    free!.positions = r.positions;
+    free!.moves = r.moves;
+  };
+  /** 自由に指す盤を、いまの手数の局面にする */
+  const syncFree = () => {
+    const f = free!;
+    const p = f.positions[f.at]!;
+    pos = clonePosition(p);
+    lastTo = f.at ? f.moves[f.at - 1]!.to : -1;
+    legal = legalMoves(pos);
+    selected = null;
+    pending = null;
+  };
+
+  const enterFree = (o: { from: "battle" | "study"; kifu: string[]; base: number; me: Side; ctx?: Ctx; title?: string }) => {
+    clearTimeout(timer);
+    clearTimeout(replyTimer);
+    replying = false;
+    const saved: Saved | undefined = o.from === "battle" ? { pos: clonePosition(pos), ply, lastTo, legal, log: [...log], status: statusEl.textContent ?? "" } : undefined;
+    waiting = null;
+    lastMiss = null;
+    free = { from: o.from, kifu: [], at: o.kifu.length, base: o.base, me: o.me, ctx: o.ctx, positions: [], moves: [], saved };
+    setFreeKifu(o.kifu);
+    root.classList.add("freeplay");
+    if (o.from === "study") {
+      view = o.me;
+      orient(view);
+      titleEl.textContent = o.title ?? "";
+      log = [];
+      showLog();
+      showBoard();
+    }
+    syncFree();
+    render();
+    maybeReply();
+  };
+
+  /** 自由に指すのをやめる（画面は切り替えない） */
+  const leaveFree = () => {
+    clearTimeout(replyTimer);
+    replying = false;
+    free = null;
+    root.classList.remove("freeplay");
+  };
+  /** 自由に指すのをやめて、元の画面（戦闘・解説）にもどる */
+  const exitFree = () => {
+    const f = free;
+    if (!f) return;
+    leaveFree();
+    if (f.from === "study") {
+      boardEl.hidden = true;
+      studyEl.hidden = false;
+      root.classList.remove("battling");
+      root.classList.add("studying");
+      studyEl.focus({ preventScroll: true });
+      return;
+    }
+    const sv = f.saved!;
+    ({ pos, ply, lastTo, legal, log } = sv);
+    selected = null;
+    pending = null;
+    showLog();
+    refreshTip();
+    if (finished) {
+      statusEl.textContent = sv.status;
+      render();
+    } else step();
+  };
+
+  /** 戦闘のいまの局面から自由に指す。extra は、そこで指した手（間違えた手・手順と違う手） */
+  const freeFromBattle = (extra?: Move) => {
+    enterFree({ from: "battle", kifu: [...played, ...(extra ? [compact(extra)] : [])], base: played.length, me: view, ctx: deckCtx() });
+  };
+
+  const playFree = (m: Move) => {
+    const f = free!;
+    const s = compact(m);
+    if (f.kifu[f.at] !== s) setFreeKifu([...f.kifu.slice(0, f.at), s]);
+    f.at++;
+    syncFree();
+    render();
+    maybeReply();
+  };
+  const goFree = (at: number) => {
+    const f = free!;
+    clearTimeout(replyTimer);
+    replying = false;
+    f.at = Math.max(0, Math.min(f.kifu.length, at));
+    syncFree();
+    render();
+  };
+
+  /** 相手の手を自動にしているとき、相手の番ならエンジンの最善手（データにあればそれ）で指す */
+  const maybeReply = () => {
+    clearTimeout(replyTimer);
+    replying = false;
+    const f = free;
+    if (!f || !oppAuto || pos.side === f.me || f.at < f.kifu.length || !legal.length) return render();
+    const info = infoAt(f.kifu, f.positions, f.at);
+    if (info === "wait") {
+      replying = true; // 読み終わると onInfo からもう一度呼ばれる
+      return render();
+    }
+    const best = ready(info)?.cands[0]?.[0];
+    const m = best ? legal.find((x) => compact(x) === best) : undefined;
+    if (!m) {
+      say(fw.noReply);
+      return render();
+    }
+    replying = true;
+    render();
+    replyTimer = window.setTimeout(() => {
+      replying = false;
+      say(fill(fw.engineMoved, { move: label(pos, m) }));
+      playFree(m);
+    }, OPP_DELAY);
+  };
+
+  /** エンジンが読み終わったとき */
+  const onInfo = () => {
+    if (free) replying ? maybeReply() : render();
+    else refreshTip();
+  };
+
+  const renderFree = () => {
+    const f = free!;
+    const p = f.positions[f.at]!;
+    const cur = infoAt(f.kifu, f.positions, f.at);
+    const out: string[] = [`<h2 class="fd-px">${esc(fw.freeTitle)}</h2>`, `<p class="fd-meta">${esc(fw.freeHelp)}</p>`];
+    // いまの評価値
+    const ci = ready(cur);
+    if (ci?.cands[0]) {
+      const sc = forSide(ci.cands[0][1], p, f.me);
+      const pct = 50 + Math.max(-50, Math.min(50, sc / 40));
+      out.push(`<div class="fd-st-eval">
+        <p class="fd-st-evaltext">${esc(sw.evalShort)} <strong>${esc(signedScore(sc))}</strong> <span class="fd-st-evalword">${esc(evalWord(sc, sw))}</span></p>
+        <div class="fd-st-bar"><span style="--at:${pct}%"></span></div>
+        <p class="fd-st-barlabels"><span>${esc(sw.oppBetter)}</span><span>${esc(sw.evenMark)}</span><span>${esc(sw.youBetter)}</span></p>
+      </div>`);
+    } else out.push(`<p class="fd-free-noeval">${esc(cur === "wait" ? fw.evalWait : cur === "err" ? fw.evalErr : fw.evalNone)}</p>`);
+    // 直前の手で評価値がどう変わったか・その手の判定・TIPS
+    if (f.at > 0) {
+      const i = f.at - 1;
+      const pb = f.positions[i]!;
+      const bi = infoAt(f.kifu, f.positions, i);
+      const r = reportMove(pb, f.kifu[i]!, ready(bi), ci, f.me);
+      const who = r.mover === f.me ? fw.you : fw.opp;
+      const move = notation(pb.side, f.moves[i]!, i ? f.moves[i - 1]!.to : -1);
+      const head = r.before != null && r.after != null
+        ? fill(fw.lastMove, { who, move, before: signedScore(r.before), after: signedScore(r.after), delta: signedScore(r.delta!) })
+        : fill(fw.lastMoveNo, { who, move });
+      const vi = r.loss == null ? null : verdictOf(r.loss);
+      const verdict = vi == null ? "" : ` <span class="fd-st-verdict ${["good", "ok", "warn", "bad"][vi]}">${esc(sw.verdict[vi]!)}</span>`;
+      const best = r.best ? `<p>${esc(fill(fw.bestWas, { best: notation(pb.side, toMove(pb, r.best), -1) }))}</p>` : "";
+      out.push(`<div class="fd-free-last ${r.mover === f.me ? "mine" : ""}"><p>${esc(head)}${verdict}</p>${best}</div>`);
+      if (r.mover === f.me) {
+        const tip = tipHtml(f.kifu, f.positions, i, bi, cur, f.ctx);
+        if (tip) out.push(`<div class="fd-tip">${tip}</div>`);
+      }
+    }
+    // 指した手の一覧（分かれた局面から）。押すとその局面にもどる
+    const rows = f.kifu.slice(f.base).map((_, j) => {
+      const i = f.base + j;
+      const pb = f.positions[i]!;
+      const info = peekInfo(f.kifu, f.positions, i + 1);
+      const sc = info?.cands[0] ? signedScore(forSide(info.cands[0][1], f.positions[i + 1]!, f.me)) : "";
+      const txt = notation(pb.side, f.moves[i]!, i ? f.moves[i - 1]!.to : -1);
+      return `<li class="${i + 1 === f.at ? "now" : ""}${pb.side === f.me ? " mine" : ""}"><button type="button" data-fgo="${i + 1}"><span>${i + 1} ${esc(txt)}</span><span class="fd-free-sc">${esc(sc)}</span></button></li>`;
+    });
+    out.push(`<h3 class="fd-px">${esc(fw.moves)}</h3><ol class="fd-free-moves">
+      <li class="${f.at === f.base ? "now" : ""}"><button type="button" data-fgo="${f.base}"><span>${esc(fill(fw.freeBase, { n: f.base }))}</span></button></li>
+      ${rows.join("")}</ol>`);
+    // 評価値の出どころ
+    const src = ci?.source === "engine" ? fill(fw.srcEngine, { engine: ci.engine }) : ci?.source === "data" ? fill(fw.srcData, { engine: ci.engine }) : "";
+    out.push(`<p class="fd-meta">${esc([src, evaluate ? "" : fw.noEngine].filter(Boolean).join(" "))}</p>`);
+    freeEl.innerHTML = out.join("");
+    freeEl.hidden = false;
+    statusEl.textContent = replying ? fw.freeThinking : fill(fw.freeTurn, { side: pos.side ? t.gote : t.sente });
   };
 
   const toList = () => {
     clearTimeout(timer);
+    leaveFree();
     boardEl.hidden = true;
     studyEl.hidden = true;
     root.classList.remove("studying", "battling");
@@ -1011,14 +1378,17 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
     names: (s) => moveNames.get(s.id)!,
     onPractice: (s, l) => begin(patternOf.get(s.deckPrefix + l.id)!.deck),
     onBack: toList,
+    onFree: (s, l, kifu, at) => enterFree({ from: "study", kifu, base: at, me: l.side, ctx: { set: s, line: l }, title: `${tx(s.name)} ／ ${tx(l.title)}` }),
     open: openPosition ? { label: openLabel, fn: openAt } : undefined,
   });
 
+  /** 盤で指した手: 自由に指す・自分で進める・答える のどれか */
+  const commit = (m: Move) => (free ? playFree(m) : waiting ? playWaiting(m) : tryMove(m));
   const onSquare = (sq: number) => {
-    if (!isQuiz()) return;
+    if (!canMove()) return;
     pending = null;
     const choices = targets().filter((m) => m.to === sq);
-    if (choices.length === 1) return tryMove(choices[0]!);
+    if (choices.length === 1) return commit(choices[0]!);
     if (choices.length === 2) {
       pending = choices;
       return render();
@@ -1029,7 +1399,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   };
 
   const onHand = (kind: number) => {
-    if (!isQuiz()) return;
+    if (!canMove()) return;
     pending = null;
     selected = selected === -1 - kind ? null : -1 - kind;
     render();
@@ -1038,7 +1408,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   promo.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-promote]");
     if (!b || !pending) return;
-    tryMove(pending.find((m) => m.promote === (b.dataset.promote === "1"))!);
+    commit(pending.find((m) => m.promote === (b.dataset.promote === "1"))!);
   });
 
   btn("hint").addEventListener("click", () => {
@@ -1057,7 +1427,40 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
     d ? begin(d) : toList();
   });
   btn("list").addEventListener("click", toList);
-  root.querySelector('[data-action="open-ext"]')?.addEventListener("click", () => openAt(game.kifu, ply, boardTitle));
+  root.querySelector('[data-action="open-ext"]')?.addEventListener("click", () =>
+    free ? openAt(free.kifu, free.at, titleEl.textContent ?? "") : openAt(game.kifu, ply, boardTitle),
+  );
+  const advanceWaiting = () => {
+    if (!waiting || free) return;
+    const w = waiting;
+    scriptedSay(w);
+    playScripted(w);
+  };
+  btn("advance").addEventListener("click", advanceWaiting);
+  btn("free").addEventListener("click", () => freeFromBattle(lastMiss ?? undefined));
+  btn("f-back").addEventListener("click", () => free && goFree(free.at - 1));
+  btn("f-fwd").addEventListener("click", () => free && goFree(free.at + 1));
+  btn("f-base").addEventListener("click", () => free && goFree(free.base));
+  btn("f-exit").addEventListener("click", exitFree);
+  btn("opp-mode").addEventListener("click", () => {
+    oppAuto = !oppAuto;
+    write(OPP_KEY, oppAuto ? "auto" : "manual");
+    if (free) maybeReply();
+    else if (deck && !finished && !isQuiz()) step(); // 待っている手・自動で進める手を、切り替えたやり方でやり直す
+    else render();
+  });
+  freeEl.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-fgo]");
+    if (b && free) goFree(+b.dataset.fgo!);
+  });
+  // キー: 自由に指すときは ← → で 1 手ずつ、自分で進めるときは → か Enter で進める
+  boardEl.tabIndex = -1;
+  boardEl.addEventListener("keydown", (e) => {
+    if ((e.target as HTMLElement).closest("input,textarea,select")) return;
+    if (free && e.key === "ArrowLeft") (goFree(free.at - 1), e.preventDefault());
+    else if (free && e.key === "ArrowRight") (goFree(free.at + 1), e.preventDefault());
+    else if (!free && waiting && (e.key === "ArrowRight" || (e.key === "Enter" && e.target === boardEl))) (advanceWaiting(), e.preventDefault());
+  });
 
   // 地図の土地とメニュー
   root.querySelector(".fd-map")!.addEventListener("click", (e) => {
@@ -1130,7 +1533,10 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   showRegion(region);
   renderList();
   importEl.open = !userDecks.length && !sets.length;
-  return () => clearTimeout(timer);
+  return () => {
+    clearTimeout(timer);
+    clearTimeout(replyTimer);
+  };
 }
 
 /** <furibisha-drill> を登録する（何度呼んでもよい） */

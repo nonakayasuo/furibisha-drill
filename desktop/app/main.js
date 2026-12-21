@@ -1,4 +1,4 @@
-// <furibisha-drill> を置き、「ShogiHome で開く」をつなぐ
+// <furibisha-drill> を置き、「ShogiHome で開く」と「エンジンで読む」（自由に指す の評価値）をつなぐ
 import "./furibisha-drill.js";
 
 const lang = new URLSearchParams(location.search).get("lang");
@@ -16,4 +16,5 @@ el.setAttribute("open-label", words[l]);
 el.openPosition = (req) => {
   window.desktop.openInShogiHome(req).catch((e) => console.error(e));
 };
+el.evaluate = (kifu) => window.desktop.analyse(kifu);
 document.body.append(el);
