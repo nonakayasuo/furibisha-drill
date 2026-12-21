@@ -307,6 +307,33 @@ const lines: Line[] = [
     ),
   },
   {
+    id: "s-nimaigin",
+    side: 0,
+    moves: ["5756", "3334", "2858", "7162", "5655", "5142", "5948", "4232", "4838", "3142", "1716", "4233", "1615", "3344", "7776", "7374", "7968", "6273", "6857", "7364", "5756"],
+    names: {
+      10: t("△4二銀〜△4四銀", "△S4-2 to △S4-4", "△4二银〜△4四银"),
+      20: t("二枚銀（△6四銀）", "two silvers (△S6-4)", "双银（△6四银）"),
+    },
+    title: t("居飛車が二枚銀（△4四銀・△6四銀）で 5五 の歩をねらってきた", "Static Rook aims at your 5-5 pawn with two silvers (△S4-4, △S6-4)", "居飞车用双银（△4四银・△6四银）瞄准 5五 的步"),
+    why: t(
+      "▲5六銀 と、5七 の銀で 5五 の歩を支える（▲2八玉 や ▲6六銀 より 50 ほど良い）。5五 の位は、銀・飛車・角の利きで守る。相手の銀が 2 枚とも 5筋に来ているのに、玉を囲う手や ▲6八飛 のように飛車を 5筋から動かす手を指すと、5五 の歩を取られて位がなくなる。",
+      "▲S5-6: support the 5-5 pawn with the silver from 5-7 (about 50 better than ▲K2-8 or ▲S6-6). Hold the 5-5 pawn with silver, rook and bishop. With both enemy silvers aimed at the 5th file, castling moves or moving the rook off the file (like ▲R6-8) let White take the pawn and you lose the center.",
+      "▲5六银，用 5七 的银支撑 5五 的步（比 ▲2八玉 或 ▲6六银 好 50 左右）。5五 的位用银、飞车和角来守。对方两个银都对准 5 路时，走围王的棋或 ▲6八飞 这样把飞车移出 5 路，5五 的步就会被吃掉，失去中央。",
+    ),
+  },
+  {
+    id: "s-nimaigin-55gin",
+    side: 0,
+    moves: ["5756", "3334", "2858", "7162", "5655", "5142", "5948", "4232", "4838", "3142", "1716", "4233", "1615", "3344", "7776", "7374", "7968", "6273", "6857", "7364", "5756", "6455", "5655"],
+    names: { 22: t("△5五銀 とぶつける", "△S5-5 clash", "△5五银 顶上来") },
+    title: t("二枚銀が △5五銀 とぶつけてきた", "The two silvers clash with △S5-5", "双银走 △5五银 顶上来"),
+    why: t(
+      "▲同銀 と取る（▲同角 より 400 以上良い）。△同銀 ▲同角 △同角 ▲同飛 と取り合うと、5五 には先手の飛車が残り、駒の損得なしで先手が大きく良くなる。5筋の取り合いは、先に利かせてある駒（▲5六銀・▲5八飛・▲7七角）の数で決まる。ぶつかったら逃げずに取る。",
+      "Take with ▲Sx5-5 (400+ better than ▲Bx5-5). After △Sx ▲Bx △Bx ▲Rx, Black's rook ends up on 5-5 with even material and a big advantage. A 5th-file fight is decided by the pieces already bearing on it (▲S5-6, ▲R5-8, ▲B7-7). When the silvers clash, take instead of retreating.",
+      "用 ▲同银 吃（比 ▲同角 好 400 以上）。△同银 ▲同角 △同角 ▲同飞 互吃下来，5五 留着先手的飞车，子力不亏，先手大优。5 路的互吃，取决于事先盯住的子（▲5六银・▲5八飞・▲7七角）的数量。顶上来了就吃，不要退。",
+    ),
+  },
+  {
     id: "s-ainaka",
     side: 0,
     moves: ["5756", "5354", "2858", "8252", "7776", "3334", "5948", "5162", "4838", "6272", "3828", "7162", "3938", "6253", "8877"],

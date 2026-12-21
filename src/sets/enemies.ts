@@ -29,6 +29,8 @@ export const ENEMIES: Record<string, Record<string, Text>> = {
     "s-ainaka": t("相中飛車", "Mirror Central Rook", "相中飞车"),
     "s-anaguma": t("居飛車穴熊", "Static Rook Anaguma", "居飞车穴熊"),
     "s-kyusen-54fu": t("5筋を崩す急戦", "Fifth-File Rapid Attack", "攻五路的急战"),
+    "s-nimaigin": t("居飛車の二枚銀", "Static Rook Twin Silvers", "居飞车双银"),
+    "s-nimaigin-55gin": t("ぶつかる二枚銀", "Clashing Twin Silvers", "顶上来的双银"),
   },
   mukaibisha: {
     "ishida-74fu": t("石田流の速攻", "Ishida Quick Attack", "石田流速攻"),
@@ -43,6 +45,7 @@ export const ENEMIES: Record<string, Record<string, Text>> = {
     "s-77kaku": t("角交換の相中飛車", "Bishop-Trade Twin Central", "兑角相中飞车"),
     "s-57kaku": t("角の打ち込み", "Bishop Drop", "打入的角"),
     "s-55fu": t("5筋の突き捨て", "Fifth-File Pawn Push", "五路冲步"),
+    "s-nimaigin": t("相中飛車の二枚銀", "Twin Silvers (Twin Central)", "相中飞车双银"),
     "g-dougin": t("角交換の相中飛車", "Bishop-Trade Twin Central", "兑角相中飞车"),
     "g-82kaku": t("8二をねらう角", "Bishop Eyeing 8-2", "瞄准 8二 的角"),
     "g-55fu": t("5筋の突き捨て", "Fifth-File Pawn Push", "五路冲步"),

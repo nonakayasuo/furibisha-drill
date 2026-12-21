@@ -1,7 +1,7 @@
 {
   "name": "furibisha-drill-desktop",
   "productName": "Furibisha Drill",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "振り飛車ドリルの PC アプリ。局面を ShogiHome で開ける。",
   "license": "MIT",
   "author": "nonakayasuo",

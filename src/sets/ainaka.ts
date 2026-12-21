@@ -78,6 +78,23 @@ const lines: Line[] = [
     ),
   },
 
+  {
+    id: "s-nimaigin",
+    side: 0,
+    moves: ["5756", "5354", "2858", "8252", "7776", "7162", "7968", "6253", "6857", "5364", "5766", "3334", "8877", "3142", "5948", "4233", "4838", "3344", "3948", "5455", "6655|5655"],
+    names: {
+      6: t("△6二銀（二枚銀へ）", "△S6-2 (toward two silvers)", "△6二银（走向双银）"),
+      18: t("二枚銀（△6四銀・△4四銀）", "two silvers (△S6-4, △S4-4)", "双银（△6四银・△4四银）"),
+      20: t("△5五歩 と仕掛ける", "attacks with △P5-5", "△5五步 开战"),
+    },
+    title: t("二枚銀（△6四銀・△4四銀）から △5五歩 と仕掛けてきた", "With two silvers on △6-4 and △4-4, White attacks with △P5-5", "后手用双银（△6四银・△4四银）冲 △5五步 开战"),
+    why: t(
+      "▲同銀（▲同歩 もほぼ同じ）。5筋の取り合いは、利いている駒の多いほうが勝つ。後手の攻め駒は 6四・4四 の銀と 5二 の飛車、先手は 6六 の銀・5八 の飛車・7七 の角。その前に ▲4八銀 と二枚目の銀を寄せておいたので、取り合っても先手がかなり良い（評価値 +450 前後。▲5七銀 と引くと 300 ほど悪い）。二枚銀が来たら、▲8六歩 や端の手より先に、二枚目の銀を ▲4八銀〜▲4七銀 と中央に寄せる。",
+      "▲Sx5-5 (▲Px5-5 is about the same). A fight on the 5th file is won by the side with more pieces bearing on it. White attacks with the silvers on 6-4 and 4-4 and the rook on 5-2; Black has the silver on 6-6, the rook on 5-8 and the bishop on 7-7. Because you already brought the second silver with ▲S4-8, the exchanges leave Black well ahead (about +450; retreating ▲S5-7 is about 300 worse). When two silvers come, bring your second silver toward the center (▲S4-8, ▲S4-7) before pawn pushes like ▲P8-6 or on the edge.",
+      "▲同银（▲同步 也差不多）。5 路的互吃，盯住的子多的一方赢。后手的进攻子是 6四・4四 的银和 5二 的飞车，先手有 6六 的银、5八 的飞车和 7七 的角。因为之前已经 ▲4八银 把第二个银靠过来，互吃下来先手好很多（评估值 +450 左右；退 ▲5七银 差 300 左右）。对方双银过来时，先于 ▲8六步 或边步，把第二个银 ▲4八银〜▲4七银 靠向中央。",
+    ),
+  },
+
   // ---------- 後手番 ----------
   {
     id: "g-dougin",
