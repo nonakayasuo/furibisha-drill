@@ -38,4 +38,13 @@ export const ENEMIES: Record<string, Record<string, Text>> = {
     naka: t("中飛車", "Central Rook", "中飞车"),
     aimukai: t("相向かい飛車", "Mirror Opposing Rook", "相向飞车"),
   },
+  ainaka: {
+    "s-dougin": t("早い角交換", "Early Bishop Trade", "抢先兑角"),
+    "s-77kaku": t("角交換の相中飛車", "Bishop-Trade Twin Central", "兑角相中飞车"),
+    "s-57kaku": t("角の打ち込み", "Bishop Drop", "打入的角"),
+    "s-55fu": t("5筋の突き捨て", "Fifth-File Pawn Push", "五路冲步"),
+    "g-dougin": t("角交換の相中飛車", "Bishop-Trade Twin Central", "兑角相中飞车"),
+    "g-82kaku": t("8二をねらう角", "Bishop Eyeing 8-2", "瞄准 8二 的角"),
+    "g-55fu": t("5筋の突き捨て", "Fifth-File Pawn Push", "五路冲步"),
+  },
 };

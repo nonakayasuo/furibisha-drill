@@ -1,6 +1,6 @@
 {
   "name": "furibisha-drill",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "振り飛車の定跡（初手からの木）と棋譜を、盤の上で指して覚えるドリル。Web Components。",
   "license": "MIT",
   "author": "nonakayasuo",
