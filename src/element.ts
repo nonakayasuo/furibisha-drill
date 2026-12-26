@@ -1,10 +1,10 @@
-// <furibisha-drill> 要素。振り飛車の定跡セット（木）と、読み込んだ棋譜・サンプルの対局を、盤の上で指して覚える。
+// <komaoto-drill> 要素。振り飛車の定跡セット（木）と、読み込んだ棋譜・サンプルの対局を、盤の上で指して覚える。
 // 相手の手は自動で進む。うまく思い出せたものほど次の復習までの間隔が広がる（src/srs.ts）。
 // 読み込んだ棋譜と学習の記録は、このブラウザの localStorage にだけ置く（どこにも送らない）。
 //
 // 属性
 // - lang: ja / en / zh（なければ <html lang>、それもなければ ja）
-// - storage-prefix: localStorage のキーの頭（既定 "furibisha-drill"）。同じページに 2 つ置くときや、前の記録を引き継ぐときに変える
+// - storage-prefix: localStorage のキーの頭（既定 "komaoto"）。同じページに 2 つ置くときや、前の記録を引き継ぐときに変える
 // プロパティ
 // - samples: サンプルの対局 { title, note?, games: [{ id, me, kifu, evals?, best?, label }] }。
 //   子要素の <script type="application/json" data-samples> に書いてもよい
@@ -12,6 +12,7 @@
 // - openPosition: いまの局面をほかのアプリ（ShogiHome など）で開く関数。あれば盤の下に「ほかのアプリで開く」が出る
 //   （文言は open-label 属性で変えられる）。初手からの手順・手数・見出しと、手順の CSA を渡す
 // - evaluate: 局面をエンジンで読む関数（src/analysis.ts の Evaluate）。あれば「自由に指す」で、解説のデータにない局面も評価値を出す
+import { migrateStorage } from "./migrate";
 import { clonePosition, fileOf, kindOf, legalMoves, makeMove, NAMES, notation, ownerOf, rankOf, type Move, type Position, type Side } from "./shogi";
 import { bestMoves, buildDecks, gameDeck, isMine, lossAt, patternGame, replay, sameMove, toMove, BAD_LOSS, type Deck, type DrillGame, type Learner } from "./drill";
 import { compact, decodeKifu, kifuId, KifuError, parseKifu } from "./kifu-parse";
@@ -39,9 +40,11 @@ type UserGame = DrillGame & { sente?: string; gote?: string; date?: string; sour
 type Pattern = { set: OpeningSet; line: Line; game: DrillGame; deck: Deck };
 type Outcome = { added: number; dup: number; errors: string[]; restored?: { g: number; c: number } };
 
-const BACKUP_APP = "furibisha-drill";
+const BACKUP_APP = "komaoto";
 /** 前の名前で書き出したファイルも戻せるようにする */
-const BACKUP_APPS = [BACKUP_APP, "nonakayasuo-shogi-drill"];
+const BACKUP_APPS = [BACKUP_APP, "furibisha-drill", "nonakayasuo-shogi-drill"];
+/** v0.9.0 までの名前。localStorage のキーの頭に使っていた */
+const OLD_PREFIX = "furibisha-drill";
 const MAX_FILE = 2_000_000;
 const KAN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
 const OPP_DELAY = 450;
@@ -64,14 +67,14 @@ const write = (key: string, v: unknown) => {
 };
 
 const injectStyle = () => {
-  if (document.getElementById("furibisha-drill-style")) return;
+  if (document.getElementById("komaoto-style")) return;
   const s = document.createElement("style");
-  s.id = "furibisha-drill-style";
+  s.id = "komaoto-style";
   s.textContent = STYLE;
   document.head.prepend(s); // 先頭に置き、埋め込む側の CSS で上書きできるようにする
 };
 
-export class FuribishaDrill extends HTMLElement {
+export class Komaoto extends HTMLElement {
   samples: Samples | null = null;
   sets: OpeningSet[] = builtinSets;
   openPosition: OpenPosition | null = null;
@@ -100,7 +103,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   const pick = (v: string | null | undefined) => (v === "en" || v === "zh" || v === "ja" ? v : null);
   const lang: Lang = pick(root.getAttribute("lang")) ?? pick(document.documentElement.lang?.slice(0, 2)) ?? "ja";
   const t: Words = WORDS[lang];
-  const prefix = root.getAttribute("storage-prefix") || "furibisha-drill";
+  const prefix = root.getAttribute("storage-prefix") || "komaoto";
   const KEY = `${prefix}:v1`;
   const GAMES_KEY = `${prefix}:games:v1`;
   const NAME_KEY = `${prefix}:name`;
@@ -113,6 +116,8 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   const openAt = (kifu: string[], ply: number, title: string) => openPosition?.({ kifu, ply, title, csa: toCsa(kifu, { title }) });
 
   // ---------- 保存 ----------
+  // 前の名前で保存した記録を引き継ぐ（新しい記録がまだないときだけ。前の記録は消さない）
+  if (!root.getAttribute("storage-prefix")) migrateStorage(OLD_PREFIX, prefix);
   const loadState = (): ReviewState => {
     const s = read<ReviewState | null>(KEY, null);
     return s?.version === 1 ? s : structuredClone(EMPTY_STATE);
@@ -1519,7 +1524,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   });
   btn("export").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify({ app: BACKUP_APP, version: 1, exported: new Date().toISOString(), games: userGames, progress: state }, null, 1)], { type: "application/json" });
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `furibisha-drill-${localDate()}.json` });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `komaoto-${localDate()}.json` });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
@@ -1539,7 +1544,7 @@ function start(root: HTMLElement, samples: Samples | null, sets: OpeningSet[], o
   };
 }
 
-/** <furibisha-drill> を登録する（何度呼んでもよい） */
+/** <komaoto-drill> を登録する（何度呼んでもよい） */
 export function define() {
-  if (!customElements.get("furibisha-drill")) customElements.define("furibisha-drill", FuribishaDrill);
+  if (!customElements.get("komaoto-drill")) customElements.define("komaoto-drill", Komaoto);
 }

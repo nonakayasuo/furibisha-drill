@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "furibisha-drill-desktop",
+      "name": "komaoto-desktop",
       "devDependencies": {
         "electron": "^45.8.2",
         "electron-builder": "^26.18.0",
