@@ -11,5 +11,8 @@ Electron で包んだ PC アプリです（macOS・Windows・Linux）。盤と�
 cd desktop
 bun install
 bun run start      # 開発用に起動
-bun run dist       # インストーラー（release/）。macOS は署名なし（ad-hoc）なので、初回は右クリック →「開く」
+bun run dist       # インストーラーを release/ に作る
+bun run smoke      # 作ったアプリが起動するか確かめる（Mac）
 ```
+
+`v0.10.1` のようなタグを付けると、GitHub Actions が Mac 用の `.dmg` を作り、GitHub Releases に下書きを置きます。

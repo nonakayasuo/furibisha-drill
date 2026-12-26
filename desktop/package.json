@@ -1,7 +1,7 @@
 {
   "name": "komaoto-desktop",
   "productName": "Komaoto",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "駒音の PC アプリ。局面を ShogiHome で開け、自由に指すときはエンジンで読む。",
   "license": "MIT",
   "author": "nonakayasuo",
@@ -11,8 +11,9 @@
   "scripts": {
     "bundle": "cd .. && bun scripts/build.ts && cp dist/komaoto.js desktop/app/",
     "start": "bun run bundle && electron .",
-    "dist": "bun run bundle && electron-builder",
-    "dist:dir": "bun run bundle && electron-builder --dir"
+    "dist": "bun run bundle && electron-builder --publish never",
+    "dist:dir": "bun run bundle && electron-builder --dir",
+    "smoke": "bun smoke.ts"
   },
   "build": {
     "appId": "io.github.nonakayasuo.komaoto",
@@ -24,12 +25,13 @@
     ],
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        "dmg"
       ],
       "category": "public.app-category.board-games",
       "identity": "-",
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "icon": "build/icon.png",
+      "gatekeeperAssess": false
     },
     "win": {
       "target": [
@@ -44,8 +46,10 @@
       "category": "Game"
     },
     "directories": {
-      "output": "release"
-    }
+      "output": "release",
+      "buildResources": "build"
+    },
+    "artifactName": "komaoto-${version}-${os}-${arch}.${ext}"
   },
   "devDependencies": {
     "electron": "^45.8.2",

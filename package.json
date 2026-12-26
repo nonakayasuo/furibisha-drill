@@ -1,6 +1,6 @@
 {
   "name": "komaoto",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "将棋の定跡や棋譜を、盤の上で指して覚えるドリル",
   "license": "MIT",
   "author": "nonakayasuo",
