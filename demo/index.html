@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>振り飛車ドリル（furibisha-drill）</title>
+  <title>駒音（Komaoto）</title>
   <meta name="description" content="振り飛車の定跡を初手からの木でたどり、盤の上で指して覚える。自分の棋譜（KIF・KI2・CSA・USI）も読み込める。" />
   <style>
     body { margin: 0 auto; padding: 1.5rem 1rem 4rem; max-width: 78rem; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; line-height: 1.7; color: #f4ecd8; background: #0d1224; }
@@ -15,23 +15,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" />
-  <script type="module" src="./furibisha-drill.js"></script>
+  <script type="module" src="./komaoto.js"></script>
 </head>
 <body>
   <header>
-    <h1>振り飛車ドリル</h1>
+    <h1>駒音</h1>
     <p>振り飛車の定跡を、初手から「相手がこう来たら、こう指す」の木でたどり、盤の上で指して覚える。自分の棋譜も読み込める。うまく思い出せたものほど、次の復習までの間隔が広がる。</p>
   </header>
   <nav>
     <a href="?lang=ja">日本語</a> · <a href="?lang=en">English</a> · <a href="?lang=zh">中文</a> ·
-    <a href="https://github.com/nonakayasuo/furibisha-drill">GitHub</a>
+    <a href="https://github.com/nonakayasuo/komaoto">GitHub</a>
   </nav>
-  <furibisha-drill></furibisha-drill>
+  <komaoto-drill></komaoto-drill>
   <script>
     const lang = new URLSearchParams(location.search).get("lang");
     if (lang) {
       document.documentElement.lang = lang;
-      document.querySelector("furibisha-drill").setAttribute("lang", lang);
+      document.querySelector("komaoto-drill").setAttribute("lang", lang);
     }
   </script>
 </body>

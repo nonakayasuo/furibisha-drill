@@ -1,4 +1,4 @@
-// 振り飛車ドリルの PC アプリ（Electron）。画面は app/ の <furibisha-drill> をそのまま使う。
+// 駒音の PC アプリ（Electron）。画面は app/ の <komaoto-drill> をそのまま使う。
 // 「ShogiHome で開く」で、いまの局面までの手順を CSA にして一時フォルダに書き、ShogiHome をその手数で起動する。
 // ShogiHome: https://github.com/sunfish-shogi/shogihome （MIT）。起動時引数は「棋譜ファイル -n 手数」
 // 「自由に指す」で解説のデータにない局面は、USI エンジンで読む。エンジンは ShogiHome に登録したもの（usi_engine.json の先頭）か、
@@ -6,7 +6,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from "electron";
 import { spawn } from "node:child_process";
 import readline from "node:readline";
-import { existsSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -16,6 +16,20 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_DIR = path.join(here, "app");
 const RELEASES = "https://github.com/sunfish-shogi/shogihome/releases";
 const KEEP_FILES = 30;
+
+// 前の名前（Furibisha Drill、v0.9.0 まで）の学習の記録と設定を引き継ぐ。画面を作る前に写し、前のフォルダは消さない
+const oldData = path.join(app.getPath("appData"), "Furibisha Drill");
+const newData = app.getPath("userData");
+if (existsSync(oldData) && !existsSync(path.join(newData, "Local Storage"))) {
+  try {
+    mkdirSync(newData, { recursive: true });
+    for (const n of ["Local Storage", "settings.json"]) {
+      if (existsSync(path.join(oldData, n))) cpSync(path.join(oldData, n), path.join(newData, n), { recursive: true });
+    }
+  } catch (e) {
+    console.error("前の記録を引き継げませんでした", e);
+  }
+}
 
 // 画面は app://drill/ から読む。オリジンが決まるので localStorage（学習の記録）が残る
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -78,7 +92,7 @@ async function askForShogiHome(win) {
 }
 
 // ---------- ShogiHome で開く ----------
-const positionsDir = () => path.join(app.getPath("temp"), "furibisha-drill");
+const positionsDir = () => path.join(app.getPath("temp"), "komaoto");
 
 /** 古いファイルを消して、新しい KEEP_FILES 個だけ残す */
 async function prune(dir) {
@@ -269,7 +283,7 @@ function createWindow() {
     width: 1100,
     height: 900,
     minWidth: 420,
-    title: "振り飛車ドリル",
+    title: "駒音",
     backgroundColor: "#faf8f3",
     webPreferences: { preload: path.join(here, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
@@ -338,7 +352,7 @@ function buildMenu() {
       {
         role: "help",
         submenu: [
-          { label: "振り飛車ドリル（GitHub）", click: () => shell.openExternal("https://github.com/nonakayasuo/furibisha-drill") },
+          { label: "駒音（GitHub）", click: () => shell.openExternal("https://github.com/nonakayasuo/komaoto") },
           { label: "ShogiHome（GitHub）", click: () => shell.openExternal("https://github.com/sunfish-shogi/shogihome") },
         ],
       },

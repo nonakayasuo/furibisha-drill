@@ -1,8 +1,10 @@
-# 振り飛車ドリル（furibisha-drill）
+# 駒音（Komaoto）
+
+> v0.10.0 で furibisha-drill から改名しました。タグは `<komaoto-drill>`、デモの URL も変わっています。前の名前で保存した記録は自動で引き継ぎます。
 
 振り飛車の定跡を、初手から「相手がこう来たら、こう指す」の木でたどり、盤の上で指して覚えるドリルです。自分の棋譜（KIF・KI2・CSA・USI）を読み込んで覚えることもできます。うまく思い出せたものほど、次の復習までの間隔が広がります（間隔反復、SM-2 方式）。
 
-デモ: https://nonakayasuo.github.io/furibisha-drill/
+デモ: https://nonakayasuo.github.io/komaoto/
 
 画面は RPG 風です。ホームには主人公の窓（レベル・経験値・称号）、ワールドマップ（定跡セットごとの土地と「自分の棋譜の洞窟」）、今日のクエスト（地図で選んだ土地の、今日の復習と、まだ解いていない手順）が並びます。手順を練習する画面は「戦闘」で、相手の作戦が敵として出てきます。正解の手ごとに敵にダメージを与え、間違えると自分の HP が減ります。経験値は新しく記録せず、学習の記録（復習の履歴）から毎回数えるので、前の記録もそのまま経験値になります。
 
@@ -21,19 +23,19 @@
 ### ページに置く（1 ファイル）
 
 ```html
-<script type="module" src="https://nonakayasuo.github.io/furibisha-drill/furibisha-drill.js"></script>
-<furibisha-drill lang="ja"></furibisha-drill>
+<script type="module" src="https://nonakayasuo.github.io/komaoto/komaoto.js"></script>
+<komaoto-drill lang="ja"></komaoto-drill>
 ```
 
 ### パッケージとして読み込む
 
 ```sh
-bun add github:nonakayasuo/furibisha-drill
+bun add github:nonakayasuo/komaoto
 ```
 
 ```ts
-import { define } from "furibisha-drill";
-define(); // <furibisha-drill> を登録する
+import { define } from "komaoto";
+define(); // <komaoto-drill> を登録する
 ```
 
 TypeScript のまま配っています。Vite・Astro・Bun など、TypeScript を変換できるバンドラーで読み込んでください。
@@ -43,7 +45,7 @@ TypeScript のまま配っています。Vite・Astro・Bun など、TypeScript 
 | | |
 |---|---|
 | `lang` 属性 | `ja` / `en` / `zh`。なければ `<html lang>`、それもなければ `ja` |
-| `storage-prefix` 属性 | localStorage のキーの頭（既定 `furibisha-drill`）。前の記録を引き継ぐときや、1 ページに 2 つ置くときに変える |
+| `storage-prefix` 属性 | localStorage のキーの頭（既定 `komaoto`）。前の記録を引き継ぐときや、1 ページに 2 つ置くときに変える |
 | `samples` プロパティ | サンプルの対局 `{ title, note?, games: [{ id, me, kifu, evals?, best?, label }] }`。子要素の `<script type="application/json" data-samples>` に書いてもよい |
 | `sets` プロパティ | 定跡セット（既定は入っているセット全部） |
 | `openPosition` プロパティ | `({ kifu, ply, title, csa }) => void`。あれば「ほかのアプリで開く」が出て、押すといまの局面を渡す。`kifu` は初手からの手順、`ply` は何手指した局面か、`csa` は手順を CSA 形式にしたもの |
@@ -53,11 +55,11 @@ TypeScript のまま配っています。Vite・Astro・Bun など、TypeScript 
 `samples`・`sets`・`openPosition`・`evaluate` は、要素がページに入る前に設定してください。部品の幅は 76rem まで広がります。狭い画面では、盤・会話の窓・コマンドが縦に並びます。
 
 ```html
-<furibisha-drill lang="ja">
+<komaoto-drill lang="ja">
   <script type="application/json" data-samples>
     { "title": "サンプル", "games": [{ "id": "g1", "me": 0, "kifu": ["5756", "3334", "2858"], "label": "例" }] }
   </script>
-</furibisha-drill>
+</komaoto-drill>
 ```
 
 指し手は `7776`（7七→7六）、`2324+`（成る）、`B*33`（角を 3三に打つ）の形です。`evals` は局面ごとの評価値（覚える側から見た値。初期局面から最後の局面まで）、`best` は各局面の最善手（`▲7六歩` などの表記）です。
@@ -67,7 +69,7 @@ TypeScript のまま配っています。Vite・Astro・Bun など、TypeScript 
 CSS 変数で色と字を変えられます。見出しのドット絵風の字は [DotGothic16](https://fonts.google.com/specimen/DotGothic16)（SIL OFL）を想定しています。部品は字を読み込まないので、埋め込む側で読み込んでください（なければ等幅の字になります）。
 
 ```css
-furibisha-drill {
+komaoto-drill {
   --fd-ink: #f4ecd8;        /* 文字 */
   --fd-ink-soft: #c9c0a8;   /* 補足の文字 */
   --fd-paper: #1c2442;      /* 窓 */
@@ -118,7 +120,7 @@ bun scripts/study.ts --engine /path/to/YaneuraOu --eval-dir /path/to/eval --opti
 bun install
 bun test           # テスト
 bun run typecheck  # 型
-bun run build      # dist/（デモのページと furibisha-drill.js）
+bun run build      # dist/（デモのページと komaoto.js）
 ```
 
 ## ライセンス

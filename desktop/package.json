@@ -1,22 +1,22 @@
 {
-  "name": "furibisha-drill-desktop",
-  "productName": "Furibisha Drill",
-  "version": "0.9.0",
-  "description": "振り飛車ドリルの PC アプリ。局面を ShogiHome で開け、自由に指すときはエンジンで読む。",
+  "name": "komaoto-desktop",
+  "productName": "Komaoto",
+  "version": "0.10.0",
+  "description": "駒音の PC アプリ。局面を ShogiHome で開け、自由に指すときはエンジンで読む。",
   "license": "MIT",
   "author": "nonakayasuo",
   "private": true,
   "type": "module",
   "main": "main.mjs",
   "scripts": {
-    "bundle": "cd .. && bun scripts/build.ts && cp dist/furibisha-drill.js desktop/app/",
+    "bundle": "cd .. && bun scripts/build.ts && cp dist/komaoto.js desktop/app/",
     "start": "bun run bundle && electron .",
     "dist": "bun run bundle && electron-builder",
     "dist:dir": "bun run bundle && electron-builder --dir"
   },
   "build": {
-    "appId": "io.github.nonakayasuo.furibisha-drill",
-    "productName": "Furibisha Drill",
+    "appId": "io.github.nonakayasuo.komaoto",
+    "productName": "Komaoto",
     "files": [
       "main.mjs",
       "preload.cjs",
