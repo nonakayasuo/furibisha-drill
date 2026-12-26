@@ -1,7 +1,7 @@
 {
   "name": "komaoto",
   "version": "0.10.0",
-  "description": "振り飛車の定跡（初手からの木）と棋譜を、盤の上で指して覚えるドリル。Web Components。",
+  "description": "将棋の定跡や棋譜を、盤の上で指して覚えるドリル",
   "license": "MIT",
   "author": "nonakayasuo",
   "repository": { "type": "git", "url": "git+https://github.com/nonakayasuo/komaoto.git" },
